@@ -129,10 +129,12 @@
 
   security.rtkit.enable = true;
 
-  # NOTE: idk what the pkgs config lib means
-  home-manager.backupFileExtension = "bak";
+  home-manager.backupFileExtension = "nixbak";
 
+  # NOTE: idk what the pkgs config lib means
   home-manager.users.karel = { pkgs, config, lib, ... } : {
+    nixpkgs.config.allowUnfree = true;
+    
     home.packages = [ pkgs.firefox ];
 
     # wtf it still doesn't work
@@ -142,7 +144,18 @@
       };
     };
 
+    xdg.userDirs = {
+      enable = true;
+      createDirectories = true;
+      documents = "${config.home.homeDirectory}/dox";
+      download = "${config.home.homeDirectory}/dl";
+      music = "${config.home.homeDirectory}/mus";
+      pictures = "${config.home.homeDirectory}/pix";
+      videos = "${config.home.homeDirectory}/vid";
+    };
+
     programs = {
+    
       alacritty = {
         enable = true;
       };
@@ -157,6 +170,11 @@
           "...."   = "cd ....";
           "....."  = "cd .....";
           "......" = "cd ......";
+          "e" = "$EDITOR";
+          "sl" = "ls";
+          "l" = "ls";
+          "ll" = "ls -l";
+          "g" = "git"; # TODO function
         };
         shellOptions = [
           "histappend"
@@ -333,6 +351,10 @@ set zoom-step 5
 
           extensions = with pkgs.nur.repos.rycee.firefox-addons; [
             ublock-origin
+            tridactyl
+            bitwarden
+            stylus
+            tampermonkey
           ];
         };
       };
@@ -371,12 +393,16 @@ set zoom-step 5
     };
 
     systemPackages = with pkgs; [
-    	vim neovim helix                                                                     # editors
-    	curl wget htop aria2                                                                 # small utils
-    	#sddm                                                                                 # plumbing
-      lynx                                                                                 # small programs
+    	vim neovim helix                                                                    
+    	curl wget htop aria2                                                            
+    	#sddm                                                                      
+      lynx         
       sxiv
-      git subversion
+      git subversion rsync
+      pass
+      rofi fzf
+      nil
+      lf ueberzug
 
       # TODO: install make and other utils
     ];
