@@ -1,24 +1,29 @@
-# MANUAL: adding Home Manager repo
+# STILL_MANUAL: adding Home Manager repo
 
 # Edit this configuration file to define what should be installed on
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-      <home-manager/nixos>
-    ];
+  imports = [ # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+    <home-manager/nixos>
+  ];
 
   # Bootloader.
   boot = {
     blacklistedKernelModules = [ "psmouse" ];
     loader = {
-      systemd-boot.enable = true;
+      systemd-boot = {
+        enable = true;
+        configurationLimit = 10;
+      };
       efi.canTouchEfiVariables = true;
+    };
+    plymouth = {
+      enable = true;
     };
   };
 
@@ -109,7 +114,10 @@
   };
 
   # Configure console keymap
-  console.keyMap = "cz-lat2";
+  console = {
+    useXkbConfig = true;
+    # keyMap = "cz-lat2";
+  };
 
   # Enable sound with pipewire.
 
@@ -124,7 +132,6 @@
   nixpkgs.config = {
     # Allow unfree packages
     allowUnfree = true;
-
   };
 
   security.rtkit.enable = true;
@@ -137,7 +144,7 @@
     
     home.packages = [ pkgs.firefox ];
 
-    # wtf it still doesn't work
+    # install Nix user repo
     nixpkgs.config.packageOverrides = pkgs: {
       nur = import (builtins.fetchTarball "https://github.com/nix-community/NUR/archive/master.tar.gz") {
         inherit pkgs;
@@ -155,7 +162,6 @@
     };
 
     programs = {
-    
       alacritty = {
         enable = true;
       };
@@ -164,6 +170,8 @@
       };
       bash = {
         enable = true;
+        historyControl = ["ignoredups"];
+        
         shellAliases = {
           ".."     = "cd ..";
           "..."    = "cd ...";
@@ -172,9 +180,16 @@
           "......" = "cd ......";
           "e" = "$EDITOR";
           "sl" = "ls";
+
+          # open-file-somehow == custom xdg-open alternative
+          "f"   = "fd . .     --type file | fzf | xargs open-file-somehow";
+          "ff"  = "fd . $HOME --type file | fzf | xargs open-file-somehow";
+          "fff" = "fd . /     --type file | fzf | xargs open-file-somehow";
           "l" = "ls";
           "ll" = "ls -l";
-          "g" = "git"; # TODO function
+          "g" = "git";
+          "h" = "htop";
+          "mk" = "make";
         };
         shellOptions = [
           "histappend"
@@ -182,15 +197,51 @@
           "cdspell"
         ];
       };
+
       btop = {
         enable = true;
       };
+
       fd = {
         enable = true;
         extraOptions = [
           "--no-ignore"
         ];
       };
+
+      git = {
+        enable = true;
+        aliases = {
+          a = "add";
+          d = "diff";
+          l = "log";
+          co = "checkout";
+          ci = "commit";
+          pl = "pull";
+          r = "reset";
+          s = "status";
+        };
+        # diff-so-fancy = {
+        #   enable = true;
+        # };
+        difftastic = {
+          enable = true;
+        };
+      };
+
+      
+
+      rofi = {
+        enable = true;
+        # XXX: there is broken input in rofi
+        # package = pkgs.rofi-wayland;
+        package = pkgs.wofi;
+
+        pass = {
+          enable = true;          
+        };
+      };
+
       zathura = {
         enable = true;
         extraConfig = "
@@ -337,7 +388,10 @@ set zoom-step 5
       vscode = {
         enable = true;
         package = pkgs.vscodium;
+        # there aren't many extensions available, install them manually :/
       };
+
+
       firefox = {
         enable = true;
         profiles.default = {
@@ -378,7 +432,7 @@ set zoom-step 5
   # $ nix search wget
 
   environment = {
-    sessionVariables = rec {
+    sessionVariables = {
       EDITOR = "hx";
       XDG_CACHE_HOME  = "$HOME/.cache";
       XDG_CONFIG_HOME = "$HOME/.config";
@@ -387,9 +441,11 @@ set zoom-step 5
 
       # Not officially in the specification
       XDG_BIN_HOME    = "$HOME/.local/bin";
-      PATH = [ 
-        "${XDG_BIN_HOME}"
-      ];
+    };
+
+    # idu what the difference really is
+    variables = {
+      PATH = "$HOME/.local/bin:$HOME/scripts";
     };
 
     systemPackages = with pkgs; [
@@ -400,35 +456,18 @@ set zoom-step 5
       sxiv
       git subversion rsync
       pass
-      rofi fzf
-      nil
+      fzf ripgrep
+      nil # LSP servers
       lf ueberzug
-
+      lean4 elan
+      translate-shell
+      
       # TODO: install make and other utils
     ];
   };
 
-  # Install firefox.
   programs = {
-    # I need some Home Manager to be able to use these
-    #vim = {
-    #  enable = true;
-    #};
-
-    #helix = {
-    #  enable = true;
-    #    #theme = "gruvbox-light-hard";
-    #};
-    
-    # let's switch to the user-specific version in Home Manager fornow
-    # firefox = {
-      # enable = true;
-
-      # YO, you can set your about:config here!
-      # preferences = {
-        # "browser.tabs.closeWindowWithLastTab" = false;
-      # };
-    # };
+    # Nothing. I use home-manager instead.
   };
 
   # Some programs need SUID wrappers, can be configured further or are
