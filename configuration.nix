@@ -12,7 +12,10 @@
     <home-manager/nixos>
   ];
 
-  # Bootloader.
+  # --------------
+  #  BOOTLOADER
+  # --------------
+
   boot = {
     blacklistedKernelModules = [ "psmouse" ];
     loader = {
@@ -27,20 +30,35 @@
     };
   };
 
+  # ------------
+  #  NETWORK
+  # ------------
   networking = {
     hostName = "din";
     # Enable networking
     networkmanager.enable = true;
   };
 
+  # Open ports in the firewall.
+  # networking.firewall.allowedTCPPorts = [ ... ];
+  # networking.firewall.allowedUDPPorts = [ ... ];
+  # Or disable the firewall altogether.
+  # networking.firewall.enable = false;
+
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
 
-  # Set your time zone.
+
+  # -------------
+  #  TIME
+  # -------------
   time.timeZone = "Europe/Prague";
 
-  # Select internationalisation properties.
+
+  # ----------------------
+  #  LOCALE
+  # ----------------------
   i18n = {
     defaultLocale = "cs_CZ.UTF-8";
     extraLocaleSettings = {
@@ -58,6 +76,9 @@
 
 
   
+  # ------------------------------
+  #  SERVICES
+  # ------------------------------
 
   services = {
     openssh = { 
@@ -119,8 +140,12 @@
     # keyMap = "cz-lat2";
   };
 
-  # Enable sound with pipewire.
 
+
+  # -------------------
+  # BLUETOOTH / AUDIO
+  # -------------------
+  
   hardware = {
     bluetooth = {
       enable = true;
@@ -129,16 +154,114 @@
     pulseaudio.enable = false;
   };
 
+  # -------------------
+  #  NIXPKGS
+  # -------------------
   nixpkgs.config = {
     # Allow unfree packages
     allowUnfree = true;
   };
 
+  # -------------------
+  #  SECURITY
+  # -------------------
   security.rtkit.enable = true;
 
-  home-manager.backupFileExtension = "nixbak";
+
+
+  # ----------------
+  #  SYSTEM VERSION
+  # ----------------
+  # This value determines the NixOS release from which the default
+  # settings for stateful data, like file locations and database versions
+  # on your system were taken. It‘s perfectly fine and recommended to leave
+  # this value at the release version of the first install of this system.
+  # Before changing this value read the documentation for this option
+  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
+  system.stateVersion = "24.05"; # Did you read the comment?
+
+
+  # -------------------
+  #  PROGRAMS
+  # -------------------
+  programs = {
+    # (Nothing. I use home-manager instead.)
+
+    # Some programs need SUID wrappers, can be configured further or are
+    # started in user sessions.
+    # programs.mtr.enable = true;
+    # programs.gnupg.agent = {
+    #   enable = true;
+    #   enableSSHSupport = true;
+    # };
+
+    nix-ld = {
+      enable = true;
+    };
+  };
+
+
+  # -------------
+  #  USERS 
+  # -------------
+  users.users.karel = {
+    isNormalUser = true;
+    description = "karel";
+    extraGroups = [ "networkmanager" "wheel" ];
+    packages = with pkgs; [
+      kdePackages.kate
+    #  thunderbird
+    ];
+  };
+
+  # ----------------
+  #  ENVIRONMENT
+  # ----------------
+  environment = {
+    sessionVariables = {
+      EDITOR = "hx";
+      XDG_CACHE_HOME  = "$HOME/.cache";
+      XDG_CONFIG_HOME = "$HOME/.config";
+      XDG_DATA_HOME   = "$HOME/.local/share";
+      XDG_STATE_HOME  = "$HOME/.local/state";
+
+      # Not officially in the specification
+      XDG_BIN_HOME    = "$HOME/.local/bin";
+    };
+
+    # idu what the difference really is
+    variables = {
+      PATH = "$HOME/.local/bin:$HOME/scripts";
+    };
+
+    systemPackages = with pkgs; [
+    	vim neovim helix                                                                    
+    	curl wget htop aria2                                                            
+    	#sddm                                                                      
+      lynx         
+      sxiv
+      git subversion rsync
+      pass
+      fzf ripgrep
+      nil # LSP servers
+      lf ueberzug
+      lean4 elan
+      translate-shell
+      tree
+      obsidian
+      
+      # TODO: install make and other utils
+    ];
+  };
+
+
+  # ----------------------------------------------------- #
+  #               HOME MANAGER                            
+  # ------------------------------------------------------#
 
   # NOTE: idk what the pkgs config lib means
+
+  home-manager.backupFileExtension = "nixbak";
   home-manager.users.karel = { pkgs, config, lib, ... } : {
     nixpkgs.config.allowUnfree = true;
     
@@ -162,6 +285,7 @@
     };
 
     programs = {
+
       alacritty = {
         enable = true;
       };
@@ -244,18 +368,18 @@
 
       zathura = {
         enable = true;
-        extraConfig = "
-set selection-clipboard clipboard
-set search-hadjust false
-set window-title-basename true
-set selection-notification false
-set database sqlite
-set scroll-step 80
-# set default-bg \#401008
-set default-bg \#505050
-set default-fg \#f9f5d7
-set zoom-step 5
-        ";
+        extraConfig = ''
+          set selection-clipboard clipboard
+          set search-hadjust false
+          set window-title-basename true
+          set selection-notification false
+          set database sqlite
+          set scroll-step 80
+          # set default-bg \#401008
+          set default-bg \#505050
+          set default-fg \#f9f5d7
+          set zoom-step 5
+        '';
       };
 
       zellij = {
@@ -415,86 +539,4 @@ set zoom-step 5
     };
     home.stateVersion = "24.05";
   };
-
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  users.users.karel = {
-    isNormalUser = true;
-    description = "karel";
-    extraGroups = [ "networkmanager" "wheel" ];
-    packages = with pkgs; [
-      kdePackages.kate
-    #  thunderbird
-    ];
-  };
-
-
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
-
-  environment = {
-    sessionVariables = {
-      EDITOR = "hx";
-      XDG_CACHE_HOME  = "$HOME/.cache";
-      XDG_CONFIG_HOME = "$HOME/.config";
-      XDG_DATA_HOME   = "$HOME/.local/share";
-      XDG_STATE_HOME  = "$HOME/.local/state";
-
-      # Not officially in the specification
-      XDG_BIN_HOME    = "$HOME/.local/bin";
-    };
-
-    # idu what the difference really is
-    variables = {
-      PATH = "$HOME/.local/bin:$HOME/scripts";
-    };
-
-    systemPackages = with pkgs; [
-    	vim neovim helix                                                                    
-    	curl wget htop aria2                                                            
-    	#sddm                                                                      
-      lynx         
-      sxiv
-      git subversion rsync
-      pass
-      fzf ripgrep
-      nil # LSP servers
-      lf ueberzug
-      lean4 elan
-      translate-shell
-      
-      # TODO: install make and other utils
-    ];
-  };
-
-  programs = {
-    # Nothing. I use home-manager instead.
-  };
-
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
-
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon.
-  # services.openssh.enable = true;
-
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
-
-  # This value determines the NixOS release from which the default
-  # settings for stateful data, like file locations and database versions
-  # on your system were taken. It‘s perfectly fine and recommended to leave
-  # this value at the release version of the first install of this system.
-  # Before changing this value read the documentation for this option
-  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
-  system.stateVersion = "24.05"; # Did you read the comment?
-
 }
