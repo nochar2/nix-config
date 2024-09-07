@@ -39,6 +39,22 @@
     networkmanager.enable = true;
   };
 
+  # -------------
+  # FONTS
+  # -------------
+  fonts = {
+    packages = with pkgs; [
+      noto-fonts
+      noto-fonts-cjk
+      jetbrains-mono
+      nerdfonts
+      ( nerdfonts.override { fonts = ["JetBrainsMono"]; } )
+    ];
+
+  };
+    
+  
+
   # Open ports in the firewall.
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
@@ -81,9 +97,25 @@
   # ------------------------------
 
   services = {
+
+    syncthing = {
+      enable = true;
+    };
+
     openssh = { 
       enable = true; 
     };
+
+      # TODO no time to manage this at all
+    # nfs.server = {
+      # enable = false;
+
+      # it should be like bind mounted to some common directory if you want to share
+      # multiple directories? the wiki says use some export dir but I don't see why
+      # exports = ''
+        # /home/karel 192.168.1.0/24(rw,sync,no_subtree_check)
+      # '';
+    # };
 
     displayManager = {
       # Enable automatic login for the user.
@@ -93,8 +125,10 @@
       };
     };
 
-    # Enable the X11 windowing system.
-    # You can disable this if you're only using the Wayland session.
+    # ??????
+    # So, this is supposed to be for Xorg only
+    # but if you disable this, the whole plasma DE disappears 
+    # even though it's on wayland???
     xserver = {
       enable = true; 
       # desktopManager.gnome.enable = true;
@@ -117,6 +151,12 @@
     # Enable CUPS to print documents.
     printing = {
       enable = true;
+    };
+
+    libinput = {
+      mouse = {
+        accelSpeed = "-0.5";
+      };
     };
 
 
@@ -155,12 +195,29 @@
   };
 
   # -------------------
+  #  NIX
+  # -------------------
+  # nix.extraOptions = ''
+  #   enable-experimental-features nix-command
+  # '';
+  nix.package = pkgs.lix;
+  nix.settings.experimental-features = [
+    "nix-command" "flakes"
+  ];
+
+
+  # -------------------
   #  NIXPKGS
   # -------------------
   nixpkgs.config = {
     # Allow unfree packages
     allowUnfree = true;
   };
+
+  # ????
+  # nixpkgs.texlive.combined.scheme-basic = {
+    # enable = true;
+  # };
 
   # -------------------
   #  SECURITY
@@ -220,6 +277,7 @@
   environment = {
     sessionVariables = {
       EDITOR = "hx";
+      TERMINAL = "alacritty";
       XDG_CACHE_HOME  = "$HOME/.cache";
       XDG_CONFIG_HOME = "$HOME/.config";
       XDG_DATA_HOME   = "$HOME/.local/share";
@@ -235,22 +293,65 @@
     };
 
     systemPackages = with pkgs; [
-    	vim neovim helix                                                                    
-    	curl wget htop aria2                                                            
-    	#sddm                                                                      
-      lynx         
-      sxiv
-      git subversion rsync
-      pass
-      fzf ripgrep
-      nil # LSP servers
-      lf ueberzug
-      lean4 elan
-      translate-shell
-      tree
-      obsidian
+      # editors
+    	vim neovim helix
+
+      # utils
+    	curl wget htop aria2 file jq powertop 
+      nvtopPackages.full fzf ripgrep tree shellcheck
+      lynx git subversion rsync pass ueberzug
+      bcc libnotify kjv xcolor
+
+      # some things
+      # broken or idk wtf
+      podman podman-desktop 
+      docker docker-client
+
+      qemu xwayland
+
+      # nix stuff
+      nix-index nix-du
+
+      # gui stuff
+      sxiv obsidian anki krita xorg.xeyes
+
+      # programming
+      zig gcc gnumake automake cmake meson rustup ruby jre_minimal
+      android-tools
+
+      # video edit
+      kdenlive ffmpeg
+
+      # programming / math
+      elan
+      # lean4 # half-broken, you still need to fetch 4GB mathlib from elsewhere
+      # mathlibtools   -- for lean3, "fully obsolete"
+
+      # idris  # I guess this one is ded too
+      idris2 
+      coq_8_13 coqPackages.coqide 
+      agda
+
+      # provides aw-qt, aw-server and friends
+      # doesnt actually work last time I checked
+      activitywatch 
+
+
+    	#sddm
+      # nixpkgs.texlive.combined.scheme-medium
+      # nixos.wiki/wiki/TexLive says completely different names wtf
+      # texliveFull
+      texliveMedium
       
-      # TODO: install make and other utils
+
+      # python
+      (python3.withPackages(ps: with ps; 
+        [requests]
+      ))
+      python-launcher      
+
+      linuxKernel.packages.linux_6_6.perf
+      hotspot
     ];
   };
 
@@ -265,18 +366,23 @@
   home-manager.users.karel = { pkgs, config, lib, ... } : {
     nixpkgs.config.allowUnfree = true;
     
-    home.packages = [ pkgs.firefox ];
+    home.packages = [  pkgs.firefox  ];
 
     # install Nix user repo
     nixpkgs.config.packageOverrides = pkgs: {
-      nur = import (builtins.fetchTarball "https://github.com/nix-community/NUR/archive/master.tar.gz") {
+      # eh, this doesn't cache the download (tries to refetch it everytime)
+      # last time I tried the fixed version in readme it didnt work
+      # and im too lazy to figure out the current url and hash
+      nur = import (builtins.fetchTarball {
+        url = "https://github.com/nix-community/NUR/archive/master.tar.gz";
+      }) {
         inherit pkgs;
       };
     };
 
     xdg.userDirs = {
       enable = true;
-      createDirectories = true;
+      createDirectories = false;
       documents = "${config.home.homeDirectory}/dox";
       download = "${config.home.homeDirectory}/dl";
       music = "${config.home.homeDirectory}/mus";
@@ -284,16 +390,37 @@
       videos = "${config.home.homeDirectory}/vid";
     };
 
+    services = {
+      activitywatch = {
+        enable = true;
+        # package = pkgs.aw-qt;
+      };
+
+      easyeffects = {
+        enable = true;
+      };
+    };
+
     programs = {
+      mpv = {
+        enable = true;
+      };
+
 
       alacritty = {
         enable = true;
+        settings = {
+          colors.primary = {
+            foreground = "#000000";
+            background = "#ffffe0";
+          };
+        };
       };
-      bun = {
-        enable = true;
-      };
+
       bash = {
         enable = true;
+        enableVteIntegration = true;
+
         historyControl = ["ignoredups"];
         
         shellAliases = {
@@ -322,8 +449,27 @@
         ];
       };
 
+      bat = {
+        enable = true;
+      };
+
       btop = {
         enable = true;
+        settings = {
+          color_theme = "paper";
+        };
+      };
+
+      bun = {
+        enable = true;
+      };
+
+      eza = {
+        enable = true;
+        extraOptions = [
+          "--group-directories-first"
+          "--icons=always"
+        ];
       };
 
       fd = {
@@ -353,16 +499,78 @@
         };
       };
 
-      
 
-      rofi = {
+      lf = {
         enable = true;
-        # XXX: there is broken input in rofi
-        # package = pkgs.rofi-wayland;
-        package = pkgs.wofi;
+        previewer = {
+          # TODO idk how to use this, maybe switch on file --mime-type
+          # source = (
+            # pkgs.writeShellScript "pv.sh" ''
+            #   #!/bin/sh
+            #   case "$1" in
+            #     *.
+            #   esac
+            # ''
+          # );
+        };
+      };
 
-        pass = {
-          enable = true;          
+      man = {
+        enable = true;
+        generateCaches = true;
+      };
+
+      # XXX: broken on current setup !!
+      # You can enable X11 app support in Plasma settings,
+      # but it will also pass keys to the window behind it which is not cool
+      # rofi-wayland doesn't work either...
+      # rofi = {
+      #   enable = true;
+      #   package = pkgs.rofi-wayland;
+      #   pass = {
+      #     # TODO: passmenu tries to run dmenu-wl, not rofi for me
+      #     enable = true;
+      #   };
+      # };
+
+      # ...this one does, but it looks kind of ugly
+      tofi = {
+        enable = true;
+        settings = {
+          font-size = 14;
+          anchor = "center";
+          border-color = "#e0c000";
+          border-width = 5;
+        };
+      };
+
+      skim = {
+        enable = true;
+        # changeDirWidgetCommand  = "fd ~ . --type d";
+        # changeFileWidgetCommand = "fd ~ . --type f";
+      };
+
+      # XXX: idk how this should work, let's do it in syspkgs for now
+      # texlive= {
+      #   enable = true;
+      # };
+
+      translate-shell = {
+        enable = true;
+        settings = {
+          hl = "cs";
+          dictionary = true;
+        };
+      };
+      
+      tmux = {
+        enable = true;
+      };
+
+      yt-dlp = {
+        enable = true;
+        settings = {
+          embed-subs = true;
         };
       };
 
@@ -389,9 +597,14 @@
       # I really don't know if this is a good idea to have like 5000 line config
       helix = {
         enable = true;
+        extraPackages = with pkgs; [
+          idris2Packages.idris2Lsp
+          marksman
+          nil
+        ];
         ignores = [ ];
         settings = {
-          theme = "acme";
+          theme = "gruvbox_light_hard";
           editor = {
             auto-save = true;
             scrolloff = 5;
@@ -521,6 +734,9 @@
         profiles.default = {
           search = {
             default = "DuckDuckGo";
+
+            # https://github.com/nix-community/home-manager/issues/3698
+            force = true;
           };
           settings = {
             "browser.tabs.closeWindowWithLastTab" = false;
