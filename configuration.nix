@@ -4,7 +4,7 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 
 {
   imports = [ # Include the results of the hardware scan.
@@ -17,7 +17,17 @@
   # --------------
 
   boot = {
-    blacklistedKernelModules = [ "psmouse" ];
+    blacklistedKernelModules = [
+      # touchpad module which completely breaks upon resume from suspend
+      # and spams dmesg with error messages. Very random errors that sometimes persist
+      # on reboot, module reload doesn't work
+      "i2c_hid_acpi"
+      # if i2c_hid_acpi is dead, the touchpad still works, but it is somehow
+      # recognized as a PS/2 mouse. That makes it work for clicking, but other features
+      # like scroll / disable while typing don't work, which makes it annoying to type.
+      # I'd rather have no touchpad then.
+      "psmouse"
+    ];
     loader = {
       systemd-boot = {
         enable = true;
@@ -28,7 +38,20 @@
     plymouth = {
       enable = true;
     };
+    extraModprobeConfig = ''
+      options usbcore autosuspend=0
+    '';
+    kernelPackages = pkgs.linuxPackages_latest;
   };
+
+  systemd = {
+    extraConfig = ''
+      DefaultTimeoutStopSpec=7s
+    '';
+  };
+
+
+
 
   # ------------
   #  NETWORK
@@ -37,6 +60,10 @@
     hostName = "din";
     # Enable networking
     networkmanager.enable = true;
+
+    # yo, why is this enabled by default without telling anything?
+    # that's not cool
+    firewall.enable = false;
   };
 
   # -------------
@@ -96,6 +123,12 @@
   #  SERVICES
   # ------------------------------
 
+  virtualisation = {
+    docker = {
+      enable = true;
+    };
+  };
+
   services = {
 
     syncthing = {
@@ -153,11 +186,12 @@
       enable = true;
     };
 
-    libinput = {
-      mouse = {
-        accelSpeed = "-0.5";
-      };
-    };
+    # libinput = {
+      # enable = true;
+      # mouse = {
+        # accelSpeed = "-0.5";
+      # };
+    # };
 
 
     pipewire = {
@@ -255,6 +289,11 @@
     nix-ld = {
       enable = true;
     };
+
+    neovim = {
+      enable = true;
+      package = inputs.neovim-nightly-overlay.packages.${pkgs.system}.default;
+    };
   };
 
 
@@ -264,7 +303,7 @@
   users.users.karel = {
     isNormalUser = true;
     description = "karel";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "docker" ];
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
@@ -293,65 +332,97 @@
     };
 
     systemPackages = with pkgs; [
-      # editors
-    	vim neovim helix
+      ########## text editors
+    	vim helix
 
-      # utils
+      ########## utils / system tools
     	curl wget htop aria2 file jq powertop 
       nvtopPackages.full fzf ripgrep tree shellcheck
       lynx git subversion rsync pass ueberzug
-      bcc libnotify kjv xcolor
+      bcc libnotify kjv xcolor linux-wifi-hotspot haveged
+      iperf3 acpica-tools gdb unzip brightnessctl inotify-tools
+      dex mupdf pdftk
 
-      # some things
+      # lua for nvim
+      lua51Packages.lua
+      lua51Packages.luarocks
+
+      # obscure packages for school
+      darcs
+
+      # xdg-query complains if you don't have this
+      kdePackages.qtbase
+
+      # ????????
+      dell-command-configure
+      # xwayland        probably unneeded
+
+      ############## container stuff
       # broken or idk wtf
       podman podman-desktop 
-      docker docker-client
+      # you only need one of these two
+      docker-client # docker
+      docker-compose
+      qemu # forgot what I used this for
 
-      qemu xwayland
 
-      # nix stuff
+
+      ########## nix stuff
       nix-index nix-du
 
-      # gui stuff
-      sxiv obsidian anki krita xorg.xeyes
-
-      # programming
-      zig gcc gnumake automake cmake meson rustup ruby jre_minimal
-      android-tools
-
-      # video edit
-      kdenlive ffmpeg
-
-      # programming / math
-      elan
-      # lean4 # half-broken, you still need to fetch 4GB mathlib from elsewhere
-      # mathlibtools   -- for lean3, "fully obsolete"
-
-      # idris  # I guess this one is ded too
-      idris2 
-      coq_8_13 coqPackages.coqide 
-      agda
-
-      # provides aw-qt, aw-server and friends
-      # doesnt actually work last time I checked
-      activitywatch 
+      ########## gui stuff
+      sxiv nsxiv obsidian anki krita xorg.xeyes sqlitebrowser
 
 
-    	#sddm
-      # nixpkgs.texlive.combined.scheme-medium
-      # nixos.wiki/wiki/TexLive says completely different names wtf
-      # texliveFull
-      texliveMedium
-      
-
+      ######### programming
+      # c programming
+      gcc gnumake automake cmake meson ninja 
+      # c libraries
+      gmp mpir
       # python
       (python3.withPackages(ps: with ps; 
         [requests]
       ))
-      python-launcher      
+      python-launcher # just `py`, not sure if it provides more
+      # others
+      zig rustup ruby jre_minimal android-tools 
+      
+      ##############
+      # video edit
+      kdenlive ffmpeg
 
+      ################
+      # math
+      sageWithDoc
+      # theorem provers (completely broken sadly)
+      elan # version manager, `lean4` is included, `mathlibtools` is for lean3 and obsolete
+      idris2  # `idris` is an old version
+      coq coqPackages.coqide 
+      agda
+
+      activitywatch  # `aw-qt`, `aw-server` and friends, doesnt actually work last time I checked
+
+
+      ########### texlive
+      # nixpkgs.texlive.combined.scheme-medium
+      # nixos.wiki/wiki/TexLive says completely different names wtf
+      # texliveFull
+      texliveMedium tectonic      
+
+      ########## perf and friends
       linuxKernel.packages.linux_6_6.perf
+      linuxKernel.packages.linux_6_6.cpupower
       hotspot
+
+      ########## hardware development
+      quartus-prime-lite   # obscenely large
+      verilator
+      vhdl-ls
+      verilog
+      digital
+
+      ########## games
+      wpm
     ];
   };
 
@@ -380,14 +451,28 @@
       };
     };
 
-    xdg.userDirs = {
-      enable = true;
-      createDirectories = false;
-      documents = "${config.home.homeDirectory}/dox";
-      download = "${config.home.homeDirectory}/dl";
-      music = "${config.home.homeDirectory}/mus";
-      pictures = "${config.home.homeDirectory}/pix";
-      videos = "${config.home.homeDirectory}/vid";
+    xdg = {
+      userDirs = {
+        enable = true;
+        createDirectories = false;
+        documents = "${config.home.homeDirectory}/dox";
+        download = "${config.home.homeDirectory}/dl";
+        music = "${config.home.homeDirectory}/mus";
+        pictures = "${config.home.homeDirectory}/pix";
+        videos = "${config.home.homeDirectory}/vid";
+      };
+
+      mimeApps = {
+        enable = true;
+        defaultApplications = {
+          "application/pdf" = "zathura.desktop";
+          "image/*" = [
+            "sxiv.desktop"
+            "gwenview.desktop"
+            "krita.desktop"
+          ];
+        };
+      };
     };
 
     services = {
@@ -404,8 +489,10 @@
     programs = {
       mpv = {
         enable = true;
+        config = {
+          hr-seek = true;
+        };
       };
-
 
       alacritty = {
         enable = true;
@@ -423,24 +510,39 @@
 
         historyControl = ["ignoredups"];
         
-        shellAliases = {
+        shellAliases = 
+        let 
+          # custom script, something like xdg-open
+          opener = "open-file-somehow"; 
+        in {
           ".."     = "cd ..";
           "..."    = "cd ...";
           "...."   = "cd ....";
           "....."  = "cd .....";
           "......" = "cd ......";
+          "d" = "dmesg";
           "e" = "$EDITOR";
-          "sl" = "ls";
+          "f"     = "     fd . .     --type file      | fzf -e | xargs ${opener}";
+          "ff"    = "     fd . $HOME --type file      | fzf -e | xargs ${opener}";
+          "fff"   = "     fd . /     --type file      | fzf -e | xargs ${opener}";
 
-          # open-file-somehow == custom xdg-open alternative
-          "f"   = "fd . .     --type file | fzf | xargs open-file-somehow";
-          "ff"  = "fd . $HOME --type file | fzf | xargs open-file-somehow";
-          "fff" = "fd . /     --type file | fzf | xargs open-file-somehow";
-          "l" = "ls";
-          "ll" = "ls -l";
+          # you can't have alias fd="..." and the actual fd binary
+          # at the same time according to nix :(   so g[g[g]]d it is
+          "gd"    = "cd $(command fd . .     --type directory | fzf -e)";
+          "ggd"   = "cd $(command fd . $HOME --type directory | fzf -e)";
+          "gggd"  = "cd $(command fd . /     --type directory | fzf -e)";
+          "gw"    = "cd $(dirname $(command fd . .     --type file | fzf -e))";
+          "ggw"   = "cd $(dirname $(command fd . $HOME --type file | fzf -e))";
+          "gggw"  = "cd $(dirname $(command fd . /     --type file | fzf -e))";
           "g" = "git";
           "h" = "htop";
-          "mk" = "make";
+          "l" = "ls";
+          "ll" = "ls -l";
+          "m"  = "make";
+          "mk" = "make -j$(nproc)";
+          "o"  = "${opener}";
+          "rm" = "rm -I";
+          "sl" = "ls";  
         };
         shellOptions = [
           "histappend"
@@ -520,6 +622,14 @@
         generateCaches = true;
       };
 
+
+      # neovim = {
+        # enable = true;
+
+        # -- this doesn't find 'inputs' eventhou it's at the start of this file :(
+        # package = inputs.neovim-nightly-overlay.packages.${pkgs.system}.default;
+      # };
+
       # XXX: broken on current setup !!
       # You can enable X11 app support in Plasma settings,
       # but it will also pass keys to the window behind it which is not cool
@@ -597,19 +707,22 @@
       # I really don't know if this is a good idea to have like 5000 line config
       helix = {
         enable = true;
-        extraPackages = with pkgs; [
+        extraPackages = with pkgs; [ # lsp servers
           idris2Packages.idris2Lsp
           marksman
           nil
+          clang-tools
+          lua-language-server
         ];
         ignores = [ ];
         settings = {
           theme = "gruvbox_light_hard";
           editor = {
-            auto-save = true;
-            scrolloff = 5;
             auto-format = false;   # because it always makes things worse
+            auto-pairs = false;    # why would this even be helpful?
+            auto-save = true;
             bufferline = "always"; # visible tabs in open files
+            scrolloff = 5;
             statusline = {
               right = ["spinner" "diagnostics" "selections" "position" "position-percentage"];
             };
@@ -634,6 +747,7 @@
               newline = "none";
               tab = "all";
             };
+            true-color = true;
           };
 
           keys.select = {
@@ -718,6 +832,10 @@
 
             #specific to insert mode
             F5 = ["normal_mode" ":w" ":sh make >/dev/null" "insert_mode"];
+
+            "C-k" = {
+              # todo: 1000 key shortcuts for digraphs like in vim
+            };
           };
         };
       };
@@ -726,6 +844,18 @@
         enable = true;
         package = pkgs.vscodium;
         # there aren't many extensions available, install them manually :/
+        
+        userSettings = {
+          # don't be annoying
+          "editor.acceptSuggestionOnEnter" = "off";
+          "security.workspace.trust.enabled" = false;
+
+          # make xkb caps.swapescape actually work
+          "keyboard.dispatch" = "keyCode";
+
+          # preference
+          "workbench.colorTheme" = "Default Light Modern";
+        };
       };
 
 

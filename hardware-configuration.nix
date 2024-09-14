@@ -13,14 +13,14 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  fileSystems."/" =
-    { device = "/dev/disk/by-uuid/ff59f295-055e-469e-b321-55a86ada87ff";
+  fileSystems."/" = { 
+      device = "/dev/disk/by-uuid/ff59f295-055e-469e-b321-55a86ada87ff";
       fsType = "btrfs";
       options = [ "subvol=@" ];
     };
 
-  fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/F25B-1B44";
+  fileSystems."/boot" = { 
+      device = "/dev/disk/by-uuid/F25B-1B44";
       fsType = "vfat";
       options = [ "fmask=0077" "dmask=0077" ];
     };
