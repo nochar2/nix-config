@@ -1,22 +1,28 @@
 # Personal Nix configuration
-My personal Nix configuration, currently migrating everyting from dotfiles to a single
-configuration.nix.
+2024-09-18My personal Nix configuration. Part of my dotfiles is copied in the 
+`configuration.nix` file. I'm currently back to using Arch because some programs (lean4)
+don't work and the build times were getting on my nerves.
 
-## Should *I* try Nix?
-The entire operating system and dozens of applications can be ultimately
-configured from one file. Including for example Firefox about:config / addons
-or a theme of your text editor.  This probably doesn't sound very useful if you
-didn't have to reinstall and reconfigure an OS a dozen of times, but having all
-configs centralized looks neat in the end, at least for me.
+## Why use Nix?
+- The entire operating system and dozens of applications can be ultimately configured from one file
+  - That includes for example Firefox about:config / addons or a theme of your text editor
+  - Starts to look appealing after your 10th reinstall
+- Standard configuration/tooling reduces probability of breakage compared to ad-hoc install scripts
 
-## Should *I* not try Nix?
-I wouldn't recommend it for beginners, I tried installing Plasma through normal
-calamares install and was greeted with a CLI on reboot (then fixed it somehow).
-Also rebuilds do take 10+ seconds so you can't have everything absolutely
-instantly like on Arch, but I personally don't mind it.
 
-## How?
-I just symlink /etc/nixos/* files into here.
+## Why not to use Nix?
+My current experience:
+- Plasma install through calamares ended up with a cli prompt (TODO: show how I fixed it?).
+- `nixos-rebuild switch` takes like 20+ seconds even on no change
+- need to fix your `/bin/*` to `/usr/bin/env *`
+- some programs (lean4) just don't work
+
+## How to use this?
+Just symlink it (copy your hardware_configuration.nix over here,
+YES you need to symlink both files for some reason)
+`ln -s $PWD/configuration.nix /etc/nixos/configuration.nix
+ln -s $PWD/hardware_configuration.nix /etc/nixos/hardware_configuration.nix`
+
 
 ## Links
 [Home Manager](https://nix-community.github.io/home-manager/options.xhtml)
