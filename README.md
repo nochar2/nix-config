@@ -1,7 +1,6 @@
 # Personal Nix configuration
-My personal Nix configuration. Part of my dotfiles is copied in the 
-`configuration.nix` file. I'm currently back to using Arch because some programs (lean4)
-don't work and the build times started to get annoying.
+My personal Nix configuration. Part of my [dotfiles](https://gitlab.com/nochar/dotfiles) is copied in the 
+`configuration.nix` file. I'm currently back to using Arch because some programs (lean4) don't work and the build times started to get annoying.
 
 ## Why use Nix?
 - The entire operating system and dozens of applications can be ultimately configured from one file
@@ -14,13 +13,14 @@ don't work and the build times started to get annoying.
 ## Why not to use Nix?
 My current experience:
 - Plasma install through calamares ended up with a cli prompt (TODO: show how I fixed it?).
-- `nixos-rebuild switch` takes like 20+ seconds even on no change
-- need to fix your **/bin/\*** to **/usr/bin/env \***`
-- some programs (lean4) just don't work
+- `nixos-rebuild switch` takes 20+ seconds even when there are no changes
+- **/bin/\*** in scripts won't work, use **/usr/bin/env \***`
+- some programs (lean4) won't work no matter what you do
 
 ## How to use this?
-Just symlink it (copy your hardware_configuration.nix over here,
-YES you need to symlink both files for some reason)
+Just symlink the files from /etc/nixos into here. For some reason,
+you need to copy over and symlink the `hardware_configuration.nix` too.
+
 ```
 ln -s $PWD/configuration.nix /etc/nixos/configuration.nix
 ln -s $PWD/hardware_configuration.nix /etc/nixos/hardware_configuration.nix
