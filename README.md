@@ -26,8 +26,8 @@ My current experience:
   - some programs point to hardcoded paths in /bin (mplab ide). For those, I had to set up a docker container with x11 forwarding and it is still half broken
 
 ## How to use this?
-Just symlink the files from /etc/nixos into here. For some reason,
-you need to copy over and symlink the `hardware_configuration.nix` too.
+Just symlink the files from /etc/nixos into here. ~~For some reason,
+you need to copy over and symlink the `hardware_configuration.nix` too~~ you don't have to do that anymore, idk what was wrong
 
 ```
 ln -s $PWD/configuration.nix /etc/nixos/configuration.nix

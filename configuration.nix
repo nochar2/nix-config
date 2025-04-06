@@ -13,8 +13,21 @@
   nix.settings.experimental-features = ["nix-command" "flakes"];
 
   # Bootloader.
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+  boot = {
+    blacklistedKernelModules = [
+      # touchpad module which used to break (on suspend / randomly) and spam kernel
+      # log with errors.
+      "i2c_hid_acpi"
+      # without i2c_hid_acpi, the touchpad still works, but it is somehow
+      # recognized as a PS/2 mouse. That makes it work for clicking, but other features
+      # like scroll / disable while typing don't work, which makes it annoying to type.
+      # Also on resume, the module causes keyboard to be stuck for a second when typing
+      # the password, you can't make this stuff up
+      "psmouse"
+    ];
+    loader.systemd-boot.enable = true;
+    loader.efi.canTouchEfiVariables = true;
+  };
 
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -171,6 +184,8 @@
       ####### viewers / editors / tools
       # text
       vim helix
+      # typesetting
+      texliveMedium tectonic
       # graphical
       inkscape sxiv
       # video
@@ -188,12 +203,14 @@
       # internet related
       wget curl git gnirehtet wireshark tcpdump
       # monitoring
-      sysstat inotify-tools htop btop
+      sysstat inotify-tools htop btop bcc
+      linuxKernel.packages.linux_6_6.cpupower
       # misc
       unzip jq powertop xclip killall
       docker-compose
       # virtualization
       virt-manager
+
 
       ### programming languages
       # c
@@ -212,22 +229,15 @@
       # others
       zig lean4
 
-      bcc
-
-
-      # typesetting
-      texliveMedium tectonic
-
       # hw dev
-      verilator verilog digital arduino arduino-cli digital
-      # NOTE: esp-idf is installed differently
-      # 
-      # (with linuxKernel.packages.linux_6_6; [cpupower])
-      linuxKernel.packages.linux_6_6.cpupower
+      verilator verilog digital arduino arduino-cli digital platformio
+      # NOTE: esp-idf is installed differently from some flake
+      
+      # llm junk
+      aider-chat
       
       # games
       wpm
-
 
       # fcitx5 fcitx5-mozc fcitx5-gtk kdePackages.fcitx5-configtool
     ];
