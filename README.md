@@ -3,31 +3,34 @@
 ## Why NixOS?
 - The entire operating system and dozens of applications can be ultimately configured from one file
   - auditable
-  - no breakage from some misconfig you forgot
+  - low probability of breakage
   - appealing after your 10th system reinstall
   - that includes for example Firefox about:config / addons or a theme of your text editor (home-manager)
 - Standard configuration/tooling reduces the probability that you break your system, compared to ad-hoc install scripts
 - Not Nix-specific but you can look around the [Home Manager options](https://nix-community.github.io/home-manager/options.xhtml) and find some neat tools/options that you wouldn't know about otherwise (like [difftastic](https://github.com/Wilfred/difftastic))
 
 ## Why not to use Nix?
-My current experience:
-- massive pita learning curve with a lot of useless jargon
-- error messages are garbage
+Depends. My current experience:
+- steep learning curve, basically assumes you're already proficient around Linux
+- `nixos-rebuild switch` takes like 10-15 seconds even with no changes
+- **E:** you missed this semicolon
+- **E:** infinite recursion (won't tell you where the issue is though)
+- **E:** this program is marked as unsafe, refusing to evaluate
+- **E:** this program is marked as unfree, refusing to evaluate
 - ~~Plasma install through calamares ended up with a cli prompt~~
-  - it doesn't now, but sometimes it freezes after login and you have to reboot haha
-- `nixos-rebuild switch` takes like 15 seconds even with no changes
-- **home-manager** is kind of stupid, just use **stow** and manage / symlink the
-  configurations yourself
-  - but be prepared that you can't use the same PATH / hacks as on Arch, or your
-  plasma desktop won't load at all ofc
-    - this is ultimately for the better
+  - it doesn't now, but sometimes it hard freezes on login idk why
+- **home-manager** is ok but kind of redundant, better to use **stow** and manage / symlink the dotfiles yourself
+- much less forgiving to configuration / envvar abuse as Arch. Prepare that
+  your arch config won't work (this is good actually)
 - there is no **/bin**
-  - **/bin/bash** in scripts doesn't work, use **/usr/bin/env bash**`
-  - some programs point to hardcoded paths in /bin (mplab ide). For those, I had to set up a docker container with x11 forwarding and it is still half broken
+  - **#!/bin/bash** in scripts doesn't work, use **#!/usr/bin/env bash**`
+  - some programs point to hardcoded paths in /bin (mplab ide) and just won't work
+  - a lot of things like **ccache** or even compiling with c libs require
+    weird configs / nix shells / overlays you didn't have to care about until now
+- bluetoothctl on startup doesn't work (it just doesn't)
 
 ## How to use this?
-Just symlink the files from /etc/nixos into here. ~~For some reason,
-you need to copy over and symlink the `hardware_configuration.nix` too~~ you don't have to do that anymore, idk what was wrong
+Just symlink the files from /etc/nixos into here.
 
 ```
 ln -s $PWD/configuration.nix /etc/nixos/configuration.nix

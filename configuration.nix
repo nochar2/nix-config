@@ -10,7 +10,10 @@
       ./hardware-configuration.nix
     ];
 
-  nix.settings.experimental-features = ["nix-command" "flakes"];
+  nix.settings = {
+    experimental-features = ["nix-command" "flakes"];
+    extra-sandbox-paths = [ config.programs.ccache.cacheDir ];
+  };
 
   # Bootloader.
   boot = {
@@ -27,6 +30,14 @@
     ];
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
+  };
+
+  # Hardware acceleration
+  hardware.graphics = {
+    enable = true;
+    extraPackages = with pkgs; [
+      intel-media-driver
+    ];
   };
 
   networking.hostName = "nixos"; # Define your hostname.
@@ -69,9 +80,6 @@
     # Enable the KDE Plasma Desktop Environment.
     displayManager.sddm.enable = true;
     desktopManager.plasma6.enable = true;
-
-    # -- This is some applet, doesn't actually enable BT.
-    # blueman.enable = true;
 
     # Enable the X11 windowing system.
     # You can disable this if you're only using the Wayland session.
@@ -126,35 +134,80 @@
   users.users.karel = {
     isNormalUser = true;
     description = "karel";
-    extraGroups = [ "networkmanager" "wheel" "adbusers" "docker" "uucp" "dialout"];
+    extraGroups = [
+      "networkmanager" "wheel" "adbusers" "docker" "uucp" "dialout" "libvirtd"
+    ];
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
     ];
   };
 
-  # Install firefox.
   programs = {
     firefox.enable = true;
     adb.enable = true;
     nix-ld = {
       enable = true;
+      libraries = with pkgs; [
+        SDL2 glew glfw
+        pkgsCross.avr.avrlibc
+      ];
+    };
+    virt-manager.enable = true;
+    ccache = {
+      enable = true;
+      # -- this breaks itself for some reason
+      # packageNames = ["platformio"];
     };
   };
 
   fonts = {
     packages = with pkgs; [
-      noto-fonts noto-fonts-cjk-sans jetbrains-mono
+      noto-fonts noto-fonts-cjk-sans
+      jetbrains-mono
+      iosevka
       # nerdfonts
       # (nerdfonts.override { fonts = ["JetBrainsMono"]; } )
     ];
   };
 
   # Allow unfree packages
-  nixpkgs.config = {
-    allowUnfree = true;
-    permittedInsecurePackages = with pkgs; [
-      "openssl-1.1.1w"
+  nixpkgs = {
+    config = {
+      allowUnfree = true;
+      permittedInsecurePackages = with pkgs; [
+        "openssl-1.1.1w"
+        # "segger-jlink-qt4-796s"
+      ];
+      # segger-jlink.acceptLicense = true;
+    };
+
+    # ccache overlay from nixos wiki, idk what it is
+    overlays = [
+      (self: super: {
+        ccacheWrapper = super.ccacheWrapper.override {
+          extraConfig = ''
+            export CCACHE_COMPRESS=1
+            export CCACHE_DIR="${config.programs.ccache.cacheDir}"
+            export CCACHE_UMASK=007
+            if [ ! -d "$CCACHE_DIR" ]; then
+              echo "====="
+              echo "Directory '$CCACHE_DIR' does not exist"
+              echo "Please create it with:"
+              echo "  sudo mkdir -m0770 '$CCACHE_DIR'"
+              echo "====="
+              exit 1
+            fi
+            if [ ! -w "$CCACHE_DIR" ]; then
+              echo "====="
+              echo "Directory '$CCACHE_DIR' is not accessible for user $(whoami)"
+              echo "Please verfy its access permissions"
+              echo "====="
+              exit 1
+            fi
+          '';
+        };
+      })
     ];
   };
 
@@ -171,70 +224,97 @@
 
       # Not officially in the specification
       XDG_BIN_HOME    = "$HOME/.local/bin";
+
+      LIBVA_DRIVER_NAME = "iHD";
     };
     systemPackages = with pkgs; [
-      # compat
-      xorg.xhost xorg.xkill xorg.xeyes
-      # jdk21
-      jdk8
-      # etterna
+      ####### compat, testing etc
+      xorg.xhost xorg.xkill xorg.xeyes libelf
+      # compiling some legacy game
       openssl pkg-config
       # openssl_1_1
+      
+      ####### nix programs
+      nix-index
       
       ####### viewers / editors / tools
       # text
       vim helix
       # typesetting
-      texliveMedium tectonic
+      (texlive.combine {
+        inherit (pkgs.texlive) scheme-medium
+        ifoddpage relsize cancel pgfplots;
+      })
+      tectonic texlab
       # graphical
       inkscape sxiv
       # video
       kdenlive ffmpeg mpv
       # pdf
       zathura
-      # terminal
-      alacritty
+      # terminals
+      alacritty screen tmux zellij powerline
       
       ##### tools
-      # path navigating
-      eza fd fzf tree
-      # file operations
-      stow git difftastic
+      # path navigation
+      eza fd fzf tree lf ueberzug mc vimv
+      # file operation
+      stow git difftastic p7zip unzip file bat
+      # pipe operation
+      xclip jq
+      # process operation
+      libnotify killall
       # internet related
       wget curl git gnirehtet wireshark tcpdump
       # monitoring
       sysstat inotify-tools htop btop bcc
-      linuxKernel.packages.linux_6_6.cpupower
-      # misc
-      unzip jq powertop xclip killall
-      docker-compose
+      linuxKernel.packages.linux_6_6.cpupower powertop
+      intel-gpu-tools libva-utils
       # virtualization
-      virt-manager
+      docker-compose
+      # -- managed in programs; how am I supposed to know which to use?
+      # virt-manager
 
 
       ### programming languages
-      # c
-      gcc gnumake automake cmake meson ninja
+      # c, c++
+      gcc gnumake automake cmake meson ninja clang clang-tools bear
+      python312Packages.compiledb
+      # c, c++ libraries
+      SDL2 SDL2_gfx glfw glew
       # python
       (python3.withPackages(ps: with ps;
         [requests migen python-gitlab]
       ))
-      python-launcher
-      # ocaml
+      mypy python-launcher # py alias
+      # haskell, lean, ocaml
+      ghc
+      elan # lean4 is too outdated
       opam ocaml dune_3
       # rust
       cargo rustc
       # java
-      jre_minimal
+      jre_minimal jdk8
       # others
-      zig lean4
+      zig
 
-      # hw dev
-      verilator verilog digital arduino arduino-cli digital platformio
+      ### hardware dev
+      verilator verilog digital arduino arduino-cli digital platformio avrdude
+      # nrf-command-line-tools
+      
+      # -- so, even if you put them to buildDeps and here, it STILL
+      # -- won't work unless you use it in a nix-shell. :(
+      pkgsCross.avr.buildPackages.gcc 
+      pkgsCross.avr.avrlibc
+      avrdudess
+      # i don't really use these
+      simavr
+      # -- this is broken -> avr-sim
+
       # NOTE: esp-idf is installed differently from some flake
       
       # llm junk
-      aider-chat
+      aider-chat chatblade helix-gpt
       
       # games
       wpm
@@ -245,11 +325,28 @@
 
   hardware.bluetooth = {
     enable = true;
+
+    # -- XXX: this never works
     powerOnBoot = true;
   };
 
+  # -- this runs only after rebuild :(
+  # system.activationScripts = {
+  #   bluetoothActuallyPowerOnBoot = {
+  #     text = "${pkgs.bluez}/bin/bluetoothctl power on";
+  #   };
+  # };
+  #
+  # -- todo: make a service
+
   virtualisation = {
     docker.enable = true;
+    # -- XXX: so, I can't make shared dirs work
+    libvirtd = {
+      enable = true;
+      qemu.vhostUserPackages = with pkgs; [virtiofsd];
+    };
+    spiceUSBRedirection.enable = true;
     # docker-compose.enable = true; -- this doesn't exist
   };
 
