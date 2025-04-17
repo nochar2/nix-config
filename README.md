@@ -10,7 +10,7 @@
 - Not Nix-specific but you can look around the [Home Manager options](https://nix-community.github.io/home-manager/options.xhtml) and find some neat tools/options that you wouldn't know about otherwise (like [difftastic](https://github.com/Wilfred/difftastic))
 
 ## Why not to use Nix?
-Depends. My current experience:
+My current experience:
 - steep learning curve, basically assumes you're already proficient around Linux
 - `nixos-rebuild switch` takes like 10-15 seconds even with no changes
 - **E:** you missed this semicolon
@@ -20,14 +20,14 @@ Depends. My current experience:
 - ~~Plasma install through calamares ended up with a cli prompt~~
   - it doesn't now, but sometimes it hard freezes on login idk why
 - **home-manager** is ok but kind of redundant, better to use **stow** and manage / symlink the dotfiles yourself
-- much less forgiving to configuration / envvar abuse as Arch. Prepare that
-  your arch config won't work (this is good actually)
+- much less forgiving to configuration / envvar abuse as Arch, e.g. your Plasma might not boot anymore if you have a semi-broken config with dubious PATH changes
 - there is no **/bin**
   - **#!/bin/bash** in scripts doesn't work, use **#!/usr/bin/env bash**`
   - some programs point to hardcoded paths in /bin (mplab ide) and just won't work
   - a lot of things like **ccache** or even compiling with c libs require
     weird configs / nix shells / overlays you didn't have to care about until now
-- bluetoothctl on startup doesn't work (it just doesn't)
+- Bluetooth powerOnBoot doesn't do anything
+
 
 ## How to use this?
 Just symlink the files from /etc/nixos into here.
