@@ -4,6 +4,7 @@
 
 { config, pkgs, ... }:
 
+# let unstable = import channel:nixpkgs-unstable {}; in
 {
   imports =
     [ # Include the results of the hardware scan.
@@ -80,6 +81,7 @@
     # Enable the KDE Plasma Desktop Environment.
     displayManager.sddm.enable = true;
     desktopManager.plasma6.enable = true;
+    fwupd.enable = true;
 
     # Enable the X11 windowing system.
     # You can disable this if you're only using the Wayland session.
@@ -124,6 +126,8 @@
 
 
   # Enable sound with pipewire.
+  # -- this is from v25.05
+  # services.pulseaudio.enable = false;
   hardware.pulseaudio.enable = false;
   security.rtkit.enable = true;
 
@@ -149,15 +153,30 @@
     nix-ld = {
       enable = true;
       libraries = with pkgs; [
-        SDL2 glew glfw
-        pkgsCross.avr.avrlibc
+        # haskell Stack is completely fucking broken
+        # gmp libtinfo conftest
       ];
+      #   SDL2 glew glfw
+      #   pkgsCross.avr.avrlibc
+      # ];
     };
-    virt-manager.enable = true;
+    # virt-manager.enable = true;
     ccache = {
       enable = true;
       # -- this breaks itself for some reason
       # packageNames = ["platformio"];
+      #
+      packageNames = [
+        # @@@@@@@@@@@@@@ FUCK OFF WITH THIS SHIT @@@@@@@@@@@@@@@@@@@@@
+        # This causes basically the entire OS to recompile from source
+        # I don't want to wait 80 hours with loud fans just to have a chance
+        # of some other projects being cached by ccache
+        # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        # 
+        # -- this causes the entire kde to recompile i guess
+        # "libadwaita"
+        # "qemu-for-vm-tests"  "sdl3" "sdl2-compat" "ffmpeg"
+      ];
     };
   };
 
@@ -175,10 +194,14 @@
   nixpkgs = {
     config = {
       allowUnfree = true;
-      permittedInsecurePackages = with pkgs; [
+      allowUnsupportedSystem = true;
+      permittedInsecurePackages = [
         "openssl-1.1.1w"
         # "segger-jlink-qt4-796s"
       ];
+      # @@@ this causes the entire OS to recompile too @@@
+      # replaceStdenv = { pkgs }: pkgs.ccacheStdenv;
+      # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
       # segger-jlink.acceptLicense = true;
     };
 
@@ -188,6 +211,7 @@
         ccacheWrapper = super.ccacheWrapper.override {
           extraConfig = ''
             export CCACHE_COMPRESS=1
+            export CCACHE_SLOPPINESS=random_seed
             export CCACHE_DIR="${config.programs.ccache.cacheDir}"
             export CCACHE_UMASK=007
             if [ ! -d "$CCACHE_DIR" ]; then
@@ -233,27 +257,43 @@
       # compiling some legacy game
       openssl pkg-config
       # openssl_1_1
+      # wine
+      wineWowPackages.stable winetricks
+
+      # -- both of these fail to build
+      # ((import <nixos-old> {config = {allowUnsupportedSystem = true;};}).pkgsCross.mingw32.gcc)
+      # pkgsCross.mingw32.gcc
       
       ####### nix programs
       nix-index
       
+      ###### documentation
+      man-pages
+      
       ####### viewers / editors / tools
       # text
       vim helix
+      # bookdown generation
+      pandoc (rWrapper.override {packages = with rPackages; [bookdown servr]; })
       # typesetting
+      tectonic
       (texlive.combine {
         inherit (pkgs.texlive) scheme-medium
-        ifoddpage relsize cancel pgfplots;
+        ifoddpage relsize cancel pgfplots circuitikz biblatex tabularray;
       })
-      tectonic texlab
+      texlab # lsp
       # graphical
-      inkscape sxiv
+      inkscape sxiv krita
       # video
-      kdenlive ffmpeg mpv
+      kdePackages.kdenlive ffmpeg mpv
       # pdf
-      zathura
+      zathura pdftk mupdf poppler_utils
       # terminals
       alacritty screen tmux zellij powerline
+      # installing iso media
+      isoimagewriter
+      # net tools
+      nmap
       
       ##### tools
       # path navigation
@@ -278,55 +318,79 @@
 
       ### programming languages
       # c, c++
-      gcc gnumake automake cmake meson ninja clang clang-tools bear
-      python312Packages.compiledb
-      # c, c++ libraries
-      SDL2 SDL2_gfx glfw glew
+      gcc gnumake automake cmake meson ninja clang clang-tools bear musl.dev
+      # python312Packages.compiledb # -- this is gone in nixos-unstable
+      ### c, c++ libraries:
+      ### declared in shell.nix files. You can try <package>.dev so it builds
+      ### without the nix-shell env but sometimes that doesn't exist
+      ### (e.g. sdl3-ttf)
+      
       # python
-      (python3.withPackages(ps: with ps;
-        [requests migen python-gitlab]
+      (python3.withPackages(pkgs: with pkgs;
+        [requests migen python-gitlab compiledb]
       ))
       mypy python-launcher # py alias
-      # haskell, lean, ocaml
-      ghc
+      # funcprog: haskell, lean, ocaml
+      (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
+        cabal-install sdl2 clash-ghc haskell-language-server
+      ])) 
       elan # lean4 is too outdated
       opam ocaml dune_3
+      idris2
+      # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
       # rust
       cargo rustc
       # java
       jre_minimal jdk8
-      # others
+      # zig
       zig
+      # nix lsp
+      nil
+      # web development
+      bun
 
-      ### hardware dev
-      verilator verilog digital arduino arduino-cli digital platformio avrdude
+      ##### hardware dev
+      # logic gates
+      digital
+      # HDL
+      verilator verilog gtkwave
+      # microchips
+      arduino arduino-cli platformio avrdude
+      # electronics design
+      kicad
       # nrf-command-line-tools
       
       # -- so, even if you put them to buildDeps and here, it STILL
       # -- won't work unless you use it in a nix-shell. :(
       pkgsCross.avr.buildPackages.gcc 
       pkgsCross.avr.avrlibc
-      avrdudess
       # i don't really use these
       simavr
       # -- this is broken -> avr-sim
 
       # NOTE: esp-idf is installed differently from some flake
       
-      # llm junk
-      aider-chat chatblade helix-gpt
+      ##### llm junk
+      # aider-chat -- outdated
+      chatblade helix-gpt
+      # unstable.ollama
+
       
       # games
       wpm
 
       # fcitx5 fcitx5-mozc fcitx5-gtk kdePackages.fcitx5-configtool
     ];
+
+    shellAliases = {
+      "musl-gcc" = "${pkgs.musl}/bin/musl-gcc";
+    };
   };
 
   hardware.bluetooth = {
     enable = true;
 
-    # -- XXX: this never works
+    # -- XXX: this doesn't work on 2411, but works on unstable (2505)
     powerOnBoot = true;
   };
 
@@ -342,11 +406,15 @@
   virtualisation = {
     docker.enable = true;
     # -- XXX: so, I can't make shared dirs work
-    libvirtd = {
-      enable = true;
-      qemu.vhostUserPackages = with pkgs; [virtiofsd];
-    };
-    spiceUSBRedirection.enable = true;
+
+    # -- qemu / libvirt
+    # libvirtd = {
+    #   enable = true;
+    #   qemu.vhostUserPackages = with pkgs; [virtiofsd];
+    # };
+    # spiceUSBRedirection.enable = true;
+
+
     # docker-compose.enable = true; -- this doesn't exist
   };
 

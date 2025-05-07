@@ -1,0 +1,2 @@
+you can't actually symlink to ~ if it is a flake
+(it wants all inputs in the same dir)

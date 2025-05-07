@@ -16,7 +16,7 @@ My current experience:
 - **E:** you missed this semicolon
 - **E:** infinite recursion (won't tell you where the issue is though)
 - **E:** this program is marked as unsafe, refusing to evaluate
-- **E:** this program is marked as unfree, refusing to evaluate
+- **E:** this program has an unfree license, refusing to evaluate
 - ~~Plasma install through calamares ended up with a cli prompt~~
   - it doesn't now, but sometimes it hard freezes on login idk why
 - **home-manager** is ok but kind of redundant, better to use **stow** and manage / symlink the dotfiles yourself
