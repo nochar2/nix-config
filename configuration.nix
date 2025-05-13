@@ -82,6 +82,8 @@
     displayManager.sddm.enable = true;
     desktopManager.plasma6.enable = true;
     fwupd.enable = true;
+    flatpak.enable = true;
+    # ollama.enable = true;
 
     # Enable the X11 windowing system.
     # You can disable this if you're only using the Wayland session.
@@ -265,7 +267,7 @@
       # pkgsCross.mingw32.gcc
       
       ####### nix programs
-      nix-index
+      nix-index nix-tree nix-output-monitor
       
       ###### documentation
       man-pages
@@ -278,8 +280,9 @@
       # typesetting
       tectonic
       (texlive.combine {
-        inherit (pkgs.texlive) scheme-medium
-        ifoddpage relsize cancel pgfplots circuitikz biblatex tabularray;
+        inherit (pkgs.texlive) scheme-small
+        ifoddpage relsize cancel pgfplots circuitikz biblatex tabularray
+        csquotes;
       })
       texlab # lsp
       # graphical
@@ -315,8 +318,10 @@
       # -- managed in programs; how am I supposed to know which to use?
       # virt-manager
 
+      ##### organization
+      planify # todoist
 
-      ### programming languages
+      ##### programming languages
       # c, c++
       gcc gnumake automake cmake meson ninja clang clang-tools bear musl.dev
       # python312Packages.compiledb # -- this is gone in nixos-unstable
@@ -330,10 +335,11 @@
         [requests migen python-gitlab compiledb]
       ))
       mypy python-launcher # py alias
-      # funcprog: haskell, lean, ocaml
-      (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
-        cabal-install sdl2 clash-ghc haskell-language-server
-      ])) 
+      ### funcprog: haskell, lean, ocaml
+      # (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
+      #   cabal-install sdl2 haskell-language-server
+        # clash-ghc
+      # ])) 
       elan # lean4 is too outdated
       opam ocaml dune_3
       idris2
@@ -354,10 +360,11 @@
       digital
       # HDL
       verilator verilog gtkwave
+      # ghdl ghdl-gcc vhdl-ls nvc # <-- fails on unstable
       # microchips
-      arduino arduino-cli platformio avrdude
+      arduino-ide arduino-cli platformio avrdude
       # electronics design
-      kicad
+      kicad-small
       # nrf-command-line-tools
       
       # -- so, even if you put them to buildDeps and here, it STILL
@@ -373,7 +380,8 @@
       ##### llm junk
       # aider-chat -- outdated
       chatblade helix-gpt
-      # unstable.ollama
+      cherry-studio
+      # pkgs-unstable.ollama
 
       
       # games
