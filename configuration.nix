@@ -9,11 +9,11 @@
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
+      ./ccache-bullshit.nix
     ];
 
   nix.settings = {
     experimental-features = ["nix-command" "flakes"];
-    extra-sandbox-paths = [ config.programs.ccache.cacheDir ];
   };
 
   # Bootloader.
@@ -26,7 +26,7 @@
       # recognized as a PS/2 mouse. That makes it work for clicking, but other features
       # like scroll / disable while typing don't work, which makes it annoying to type.
       # Also on resume, the module causes keyboard to be stuck for a second when typing
-      # the password, you can't make this stuff up
+      # the password
       "psmouse"
     ];
     loader.systemd-boot.enable = true;
@@ -68,14 +68,16 @@
     LC_TELEPHONE = "cs_CZ.UTF-8";
     LC_TIME = "cs_CZ.UTF-8";
   };
- # i18n.inputMethod = {
- #   type = "fcitx5";
- #   enable = true;
- #   fcitx5.addons = with pkgs; [
- #     fcitx5-mozc
- #     fcitx5-gtk
- #   ];
- # };
+
+  # -- japanese
+  # i18n.inputMethod = {
+  #   type = "fcitx5";
+  #   enable = true;
+  #   fcitx5.addons = with pkgs; [
+  #     fcitx5-mozc
+  #     fcitx5-gtk
+  #   ];
+  # };
 
   services = {
     # Enable the KDE Plasma Desktop Environment.
@@ -85,14 +87,16 @@
     flatpak.enable = true;
     # ollama.enable = true;
 
-    # Enable the X11 windowing system.
-    # You can disable this if you're only using the Wayland session.
+    # default config says:
+    # > Enable the X11 windowing system.
+    # > You can disable this if you're only using the Wayland session.
     # ??????
     # So, this is supposed to be for Xorg only
     # but if you disable this, the whole plasma DE disappears 
     # even though it's on wayland???
     xserver = {
       enable = true;
+      # you might still need to reapply this in plasma
       xkb = {
         layout = "cz";
         variant = "qwerty";
@@ -169,11 +173,11 @@
       # packageNames = ["platformio"];
       #
       packageNames = [
-        # @@@@@@@@@@@@@@ FUCK OFF WITH THIS SHIT @@@@@@@@@@@@@@@@@@@@@
+        # ============== FUCK OFF WITH THIS SHIT =====================
         # This causes basically the entire OS to recompile from source
         # I don't want to wait 80 hours with loud fans just to have a chance
         # of some other projects being cached by ccache
-        # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        # ============================================================
         # 
         # -- this causes the entire kde to recompile i guess
         # "libadwaita"
@@ -201,9 +205,9 @@
         "openssl-1.1.1w"
         # "segger-jlink-qt4-796s"
       ];
-      # @@@ this causes the entire OS to recompile too @@@
+      # === this causes the entire OS to recompile too ===
       # replaceStdenv = { pkgs }: pkgs.ccacheStdenv;
-      # @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+      # ==================================================
       # segger-jlink.acceptLicense = true;
     };
 
@@ -362,7 +366,7 @@
       verilator verilog gtkwave
       # ghdl ghdl-gcc vhdl-ls nvc # <-- fails on unstable
       # microchips
-      arduino-ide arduino-cli platformio avrdude
+      arduino arduino-ide arduino-cli platformio avrdude
       # electronics design
       kicad-small
       # nrf-command-line-tools
