@@ -4,7 +4,17 @@
 
 { config, pkgs, ... }:
 
-# let unstable = import channel:nixpkgs-unstable {}; in
+# I don't understand what this does, just let me use opencv with a functional imshow() please
+# https://discourse.nixos.org/t/how-to-set-up-opencv4-with-python-bindings-and-a-gui/11998/7
+let python =
+  let packageOverrides = self: super: {
+    opencv4 = super.opencv4.override {
+      enableGtk2 = true;
+      gtk2 = pkgs.gtk2;
+    };
+  };
+  in pkgs.python.override { inherit packageOverrides; self = python;};
+in
 {
   imports =
     [ # Include the results of the hardware scan.
@@ -31,6 +41,9 @@
     ];
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
+    kernelParams = [
+      "mem_sleep_default=s2idle"
+    ];
   };
 
   # Hardware acceleration
@@ -159,31 +172,16 @@
     nix-ld = {
       enable = true;
       libraries = with pkgs; [
-        # haskell Stack is completely fucking broken
+        # -- haskell Stack is completely fucking broken
+        # -- (linker errors, even then it will not work, I've given up)
         # gmp libtinfo conftest
       ];
+      # -- this doesn't work for compiling, I've given up and just use shell.nix
       #   SDL2 glew glfw
       #   pkgsCross.avr.avrlibc
       # ];
     };
     # virt-manager.enable = true;
-    ccache = {
-      enable = true;
-      # -- this breaks itself for some reason
-      # packageNames = ["platformio"];
-      #
-      packageNames = [
-        # ============== FUCK OFF WITH THIS SHIT =====================
-        # This causes basically the entire OS to recompile from source
-        # I don't want to wait 80 hours with loud fans just to have a chance
-        # of some other projects being cached by ccache
-        # ============================================================
-        # 
-        # -- this causes the entire kde to recompile i guess
-        # "libadwaita"
-        # "qemu-for-vm-tests"  "sdl3" "sdl2-compat" "ffmpeg"
-      ];
-    };
   };
 
   fonts = {
@@ -205,40 +203,7 @@
         "openssl-1.1.1w"
         # "segger-jlink-qt4-796s"
       ];
-      # === this causes the entire OS to recompile too ===
-      # replaceStdenv = { pkgs }: pkgs.ccacheStdenv;
-      # ==================================================
-      # segger-jlink.acceptLicense = true;
     };
-
-    # ccache overlay from nixos wiki, idk what it is
-    overlays = [
-      (self: super: {
-        ccacheWrapper = super.ccacheWrapper.override {
-          extraConfig = ''
-            export CCACHE_COMPRESS=1
-            export CCACHE_SLOPPINESS=random_seed
-            export CCACHE_DIR="${config.programs.ccache.cacheDir}"
-            export CCACHE_UMASK=007
-            if [ ! -d "$CCACHE_DIR" ]; then
-              echo "====="
-              echo "Directory '$CCACHE_DIR' does not exist"
-              echo "Please create it with:"
-              echo "  sudo mkdir -m0770 '$CCACHE_DIR'"
-              echo "====="
-              exit 1
-            fi
-            if [ ! -w "$CCACHE_DIR" ]; then
-              echo "====="
-              echo "Directory '$CCACHE_DIR' is not accessible for user $(whoami)"
-              echo "Please verfy its access permissions"
-              echo "====="
-              exit 1
-            fi
-          '';
-        };
-      })
-    ];
   };
 
   # List packages installed in system profile. To search, run:
@@ -271,7 +236,7 @@
       # pkgsCross.mingw32.gcc
       
       ####### nix programs
-      nix-index nix-tree nix-output-monitor
+      nix-index nix-tree nix-output-monitor nh
       
       ###### documentation
       man-pages
@@ -285,8 +250,14 @@
       tectonic
       (texlive.combine {
         inherit (pkgs.texlive) scheme-small
-        ifoddpage relsize cancel pgfplots circuitikz biblatex tabularray
-        csquotes;
+        ifoddpage relsize    # ???
+        cancel               # cross out equations
+        pgfplots circuitikz  # TikZ
+        biblatex             # references
+        tabularray           # finally a sane table environment
+        csquotes             # " "
+        pdfcrop
+        ;            
       })
       texlab # lsp
       # graphical
@@ -301,6 +272,8 @@
       isoimagewriter
       # net tools
       nmap
+      # plasma stuff
+      kdePackages.kdeconnect-kde
       
       ##### tools
       # path navigation
@@ -322,8 +295,12 @@
       # -- managed in programs; how am I supposed to know which to use?
       # virt-manager
 
-      ##### organization
-      planify # todoist
+      ##### browsers
+      brave
+      
+      ##### notes, organization, memory
+      planify # Todoist integration
+      anki-bin
 
       ##### programming languages
       # c, c++
@@ -335,17 +312,19 @@
       ### (e.g. sdl3-ttf)
       
       # python
-      (python3.withPackages(pkgs: with pkgs;
-        [requests migen python-gitlab compiledb]
-      ))
+      (python3.withPackages(pkgs: with pkgs; [
+        requests migen python-gitlab compiledb
+        (opencv4.override {enableGtk2 = true;})
+      ]))
       mypy python-launcher # py alias
       ### funcprog: haskell, lean, ocaml
+      # haskell is in a sad state, would like to properly use it someday
       # (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
       #   cabal-install sdl2 haskell-language-server
-        # clash-ghc
+      #   clash-ghc
       # ])) 
       elan # lean4 is too outdated
-      opam ocaml dune_3
+      opam ocaml dune_3 ocamlPackages.utop
       idris2
       # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
       # rust
@@ -358,6 +337,7 @@
       nil
       # web development
       bun
+      purescript spago
 
       ##### hardware dev
       # logic gates
@@ -389,7 +369,7 @@
 
       
       # games
-      wpm
+      wpm taisei
 
       # fcitx5 fcitx5-mozc fcitx5-gtk kdePackages.fcitx5-configtool
     ];
@@ -402,18 +382,10 @@
   hardware.bluetooth = {
     enable = true;
 
-    # -- XXX: this doesn't work on 2411, but works on unstable (2505)
+    # -- NOTE: this doesn't work on 2411, but works on unstable (2505)
+    # -- something like that
     powerOnBoot = true;
   };
-
-  # -- this runs only after rebuild :(
-  # system.activationScripts = {
-  #   bluetoothActuallyPowerOnBoot = {
-  #     text = "${pkgs.bluez}/bin/bluetoothctl power on";
-  #   };
-  # };
-  #
-  # -- todo: make a service
 
   virtualisation = {
     docker.enable = true;
