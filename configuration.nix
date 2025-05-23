@@ -2,19 +2,20 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, ... }:
+{ config, pkgs, pkgs-old, ... }:
 
-# I don't understand what this does, just let me use opencv with a functional imshow() please
-# https://discourse.nixos.org/t/how-to-set-up-opencv4-with-python-bindings-and-a-gui/11998/7
-let python =
-  let packageOverrides = self: super: {
-    opencv4 = super.opencv4.override {
-      enableGtk2 = true;
-      gtk2 = pkgs.gtk2;
-    };
-  };
-  in pkgs.python.override { inherit packageOverrides; self = python;};
-in
+# -- I don't understand what this does, just let me use opencv with a functional imshow() please
+# -- https://discourse.nixos.org/t/how-to-set-up-opencv4-with-python-bindings-and-a-gui/11998/7
+# -- this also takes like 30 minutes to compile
+# let python =
+#   let packageOverrides = self: super: {
+#     opencv4 = super.opencv4.override {
+#       enableGtk2 = true;
+#       gtk2 = pkgs.gtk2;
+#     };
+#   };
+#   in pkgs.python.override { inherit packageOverrides; self = python;};
+# in
 {
   imports =
     [ # Include the results of the hardware scan.
@@ -23,7 +24,7 @@ in
     ];
 
   nix.settings = {
-    experimental-features = ["nix-command" "flakes"];
+    experimental-features = ["nix-command" "flakes" "pipe-operators"];
   };
 
   # Bootloader.
@@ -299,7 +300,7 @@ in
       brave
       
       ##### notes, organization, memory
-      planify # Todoist integration
+      pkgs-old.planify # Todoist integration
       anki-bin
 
       ##### programming languages
@@ -314,7 +315,7 @@ in
       # python
       (python3.withPackages(pkgs: with pkgs; [
         requests migen python-gitlab compiledb
-        (opencv4.override {enableGtk2 = true;})
+        # (opencv4.override {enableGtk2 = true;})
       ]))
       mypy python-launcher # py alias
       ### funcprog: haskell, lean, ocaml
@@ -324,7 +325,10 @@ in
       #   clash-ghc
       # ])) 
       elan # lean4 is too outdated
-      opam ocaml dune_3 ocamlPackages.utop
+      # -- ocaml
+      opam ocaml dune_3
+      ocamlPackages.utop
+
       idris2
       # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
       # rust
@@ -335,9 +339,16 @@ in
       zig
       # nix lsp
       nil
-      # web development
-      bun
+      # -- web development
+      # ---- standard things
+      pnpm bun nodejs-slim nodePackages.browser-sync
+      rescript-language-server
+      # vite <- this is something completely else.
+      # nodePackages.vite doesn't exist, install it yourself
+      # ---- weird things
       purescript spago
+      # -- tools
+      cloc
 
       ##### hardware dev
       # logic gates
