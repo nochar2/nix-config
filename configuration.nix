@@ -99,6 +99,13 @@
     desktopManager.plasma6.enable = true;
     fwupd.enable = true;
     flatpak.enable = true;
+    syncthing = {
+      enable = true;
+      user = "karel";
+      group = "users";
+      dataDir = "/home/karel/sync";
+      configDir = "/home/karel/.config/syncthing";
+    };
     # ollama.enable = true;
 
     # default config says:
@@ -159,13 +166,15 @@
     isNormalUser = true;
     description = "karel";
     extraGroups = [
-      "networkmanager" "wheel" "adbusers" "docker" "uucp" "dialout" "libvirtd"
+      "networkmanager" "wheel" "adbusers" "docker" "uucp" "dialout"
+      # "libvirtd" <-- this doesn't work?
     ];
     packages = with pkgs; [
       kdePackages.kate
     #  thunderbird
     ];
   };
+  users.groups.libvirtd.members = ["karel"];
 
   programs = {
     firefox.enable = true;
@@ -182,7 +191,7 @@
       #   pkgsCross.avr.avrlibc
       # ];
     };
-    # virt-manager.enable = true;
+    virt-manager.enable = true;
   };
 
   fonts = {
@@ -289,7 +298,7 @@
       wget curl git gnirehtet wireshark tcpdump
       # monitoring
       sysstat inotify-tools htop btop bcc
-      linuxKernel.packages.linux_6_6.cpupower powertop
+      linuxPackages.cpupower powertop
       intel-gpu-tools libva-utils
       # virtualization
       docker-compose
@@ -332,7 +341,7 @@
       idris2
       # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
       # rust
-      cargo rustc
+      cargo rustc rust-analyzer sccache
       # java
       jre_minimal jdk8
       # zig
@@ -400,17 +409,14 @@
 
   virtualisation = {
     docker.enable = true;
-    # -- XXX: so, I can't make shared dirs work
-
-    # -- qemu / libvirt
-    # libvirtd = {
-    #   enable = true;
-    #   qemu.vhostUserPackages = with pkgs; [virtiofsd];
-    # };
-    # spiceUSBRedirection.enable = true;
-
-
     # docker-compose.enable = true; -- this doesn't exist
+    # -- qemu / libvirt
+    # -- XXX: so, I can't make shared dirs work
+    libvirtd = {
+      enable = true;
+      qemu.vhostUserPackages = with pkgs; [virtiofsd];
+    };
+    spiceUSBRedirection.enable = true;
   };
 
   # Some programs need SUID wrappers, can be configured further or are
@@ -427,7 +433,7 @@
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
+  networking.firewall.enable = false;
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
