@@ -43,7 +43,7 @@
     loader.systemd-boot.enable = true;
     loader.efi.canTouchEfiVariables = true;
     kernelParams = [
-      "mem_sleep_default=s2idle"
+      # "mem_sleep_default=s2idle"
     ];
   };
 
@@ -233,20 +233,16 @@
       LIBVA_DRIVER_NAME = "iHD";
     };
     systemPackages = with pkgs; [
+
       ####### compat, testing etc
       xorg.xhost xorg.xkill xorg.xeyes libelf
-      # compiling some legacy game
-      openssl pkg-config
-      # openssl_1_1
-      # wine
-      wineWowPackages.stable winetricks
 
       # -- both of these fail to build
       # ((import <nixos-old> {config = {allowUnsupportedSystem = true;};}).pkgsCross.mingw32.gcc)
       # pkgsCross.mingw32.gcc
       
       ####### nix programs
-      nix-index nix-tree nix-output-monitor nh
+      nix-index nix-tree nix-output-monitor nh nil
       
       ###### documentation
       man-pages
@@ -277,87 +273,89 @@
       # pdf
       zathura pdftk mupdf poppler_utils
       # terminals
-      alacritty screen tmux zellij powerline
+      alacritty screen tmux zellij
+      # powerline -- don't really need this, and idk something broke last time
       # installing iso media
       isoimagewriter
-      # net tools
-      nmap
-      # plasma stuff
-      kdePackages.kdeconnect-kde
       
       ##### tools
       # path navigation
       eza fd fzf tree lf ueberzug mc vimv
       # file operation
-      stow git difftastic p7zip unzip file bat
+      stow git difftastic p7zip unzip file bat cloc
       # pipe operation
       xclip jq
       # process operation
       libnotify killall
       # internet related
-      wget curl git gnirehtet wireshark tcpdump
+      wget curl git gnirehtet wireshark tcpdump nmap
       # monitoring
       sysstat inotify-tools htop btop bcc
       linuxPackages.cpupower powertop
       intel-gpu-tools libva-utils
       # virtualization
       docker-compose
-      # -- managed in programs; how am I supposed to know which to use?
-      # virt-manager
+      # wine
+      wineWowPackages.stable winetricks
+      # stuff that weird window manager people use
+      rofi-wayland
 
-      ##### browsers
-      brave
+      ##### internet and connectivity
+      brave kdePackages.kdeconnect-kde discord
       
       ##### notes, organization, memory
       pkgs-old.planify # Todoist integration
-      anki-bin
+      taskwarrior3 tasksh
+      anki-bin ki
 
       ##### programming languages
-      # c, c++
+      ### c, c++
       gcc gnumake automake cmake meson ninja clang clang-tools bear musl.dev
       # python312Packages.compiledb # -- this is gone in nixos-unstable
-      ### c, c++ libraries:
-      ### declared in shell.nix files. You can try <package>.dev so it builds
-      ### without the nix-shell env but sometimes that doesn't exist
-      ### (e.g. sdl3-ttf)
       
-      # python
+      ### c, c++ libraries:
+      # declared in shell.nix files. You can try <package>.dev so it builds
+      # without the nix-shell env but sometimes that doesn't exist
+      # (e.g. sdl3-ttf)
+      
+      ### python
       (python3.withPackages(pkgs: with pkgs; [
         requests migen python-gitlab compiledb
-        # (opencv4.override {enableGtk2 = true;})
       ]))
-      mypy python-launcher # py alias
-      ### funcprog: haskell, lean, ocaml
-      # haskell is in a sad state, would like to properly use it someday
+      mypy ty
+      python-launcher # py alias
+
+      ##### funcprog: haskell, lean, ocaml
+      # -- haskell (stack) on Nix is basically completely broken
+      # -- (there are like 5 different incompatible ways to install it)
       # (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
       #   cabal-install sdl2 haskell-language-server
       #   clash-ghc
       # ])) 
       elan # lean4 is too outdated
       # -- ocaml
-      opam ocaml dune_3
-      ocamlPackages.utop
+      opam ocaml dune_3 ocamlPackages.utop ocamlPackages.ocaml-lsp
 
-      idris2
+      # idris2
       # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
-      # rust
+      
+      ### rust
       cargo rustc rust-analyzer sccache
-      # java
+
+      ### java
       jre_minimal jdk8
-      # zig
+
+      ### others
       zig
-      # nix lsp
-      nil
-      # -- web development
-      # ---- standard things
+
+      ##### web development
+      # -- standard things
       pnpm bun nodejs-slim nodePackages.browser-sync
       rescript-language-server
-      # vite <- this is something completely else.
-      # nodePackages.vite doesn't exist, install it yourself
-      # ---- weird things
+      # vite <- this is something completely else. nodePackages.vite doesn't exist, install it yourself
+      # -- weird things
       purescript spago
-      # -- tools
-      cloc
+
 
       ##### hardware dev
       # logic gates
@@ -365,32 +363,28 @@
       # HDL
       verilator verilog gtkwave
       # ghdl ghdl-gcc vhdl-ls nvc # <-- fails on unstable
-      # microchips
+      # programming MCUs
       arduino arduino-ide arduino-cli platformio avrdude
       # electronics design
       kicad-small
-      # nrf-command-line-tools
       
       # -- so, even if you put them to buildDeps and here, it STILL
       # -- won't work unless you use it in a nix-shell. :(
       pkgsCross.avr.buildPackages.gcc 
       pkgsCross.avr.avrlibc
-      # i don't really use these
-      simavr
-      # -- this is broken -> avr-sim
 
       # NOTE: esp-idf is installed differently from some flake
       
-      ##### llm junk
+      ##### LLM frontends
       # aider-chat -- outdated
       chatblade helix-gpt
       cherry-studio
-      # pkgs-unstable.ollama
-
       
-      # games
-      wpm taisei
+      ### games
+      wpm
+      #taisei
 
+      ### japanese input
       # fcitx5 fcitx5-mozc fcitx5-gtk kdePackages.fcitx5-configtool
     ];
 
@@ -410,6 +404,7 @@
   virtualisation = {
     docker.enable = true;
     # docker-compose.enable = true; -- this doesn't exist
+    
     # -- qemu / libvirt
     # -- XXX: so, I can't make shared dirs work
     libvirtd = {
