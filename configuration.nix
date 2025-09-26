@@ -2,7 +2,10 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, pkgs-old, ... }:
+{ config
+, pkgs
+, pkgs-unstable
+, ... }:
 
 # -- I don't understand what this does, just let me use opencv with a functional imshow() please
 # -- https://discourse.nixos.org/t/how-to-set-up-opencv4-with-python-bindings-and-a-gui/11998/7
@@ -21,6 +24,7 @@
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
       ./ccache-bullshit.nix
+      ./cachix.nix
     ];
 
   nix.settings = {
@@ -40,18 +44,28 @@
       # the password
       "psmouse"
     ];
-    loader.systemd-boot.enable = true;
+    loader.timeout = 1;
+    loader.systemd-boot = {
+      enable = true;
+      configurationLimit = 5;
+    };
     loader.efi.canTouchEfiVariables = true;
     kernelParams = [
       # "mem_sleep_default=s2idle"
     ];
+    kernelPackages = pkgs.linuxPackages_6_12;
   };
 
-  # Hardware acceleration
+
   hardware.graphics = {
     enable = true;
     extraPackages = with pkgs; [
+      # Hardware acceleration
       intel-media-driver
+      # OpenCL
+      # intel-ocl
+      # intel-compute-runtime
+      intel-compute-runtime-legacy1
     ];
   };
 
@@ -67,6 +81,7 @@
 
   # Set your time zone.
   time.timeZone = "Europe/Prague";
+  # time.timeZone = "Asia/Tokyo";
 
   # Select internationalisation properties.
   i18n.defaultLocale = "cs_CZ.UTF-8";
@@ -84,27 +99,46 @@
   };
 
   # -- japanese
-  # i18n.inputMethod = {
-  #   type = "fcitx5";
-  #   enable = true;
-  #   fcitx5.addons = with pkgs; [
-  #     fcitx5-mozc
-  #     fcitx5-gtk
-  #   ];
-  # };
+  i18n.inputMethod = {
+    type = "fcitx5";
+    enable = true;
+    fcitx5.addons = with pkgs; [
+      fcitx5-mozc
+      fcitx5-gtk
+    ];
+  };
 
   services = {
-    # Enable the KDE Plasma Desktop Environment.
+    flatpak.enable = true;
+
+    # not sure if this does anything tbf
+    nixseparatedebuginfod.enable = true;
+    
+    tailscale = {
+      enable = true;
+    };
+    ananicy = {
+      enable = true;
+      package = pkgs.ananicy-cpp;
+    };
     displayManager.sddm.enable = true;
+    # Enable the KDE Plasma Desktop Environment.
     desktopManager.plasma6.enable = true;
     fwupd.enable = true;
-    flatpak.enable = true;
     syncthing = {
       enable = true;
       user = "karel";
       group = "users";
       dataDir = "/home/karel/sync";
       configDir = "/home/karel/.config/syncthing";
+    };
+    cron = {
+      # XXX: this is unusable
+      enable = true;
+      # systemCronJobs = [
+      #   "0 7 * * *    karel  /home/karel/scripts/__good/lighttheme"
+      #   "1 23 * * *   karel  /home/karel/scripts/__good/darktheme"
+      # ];
     };
     # ollama.enable = true;
 
@@ -123,6 +157,7 @@
         variant = "qwerty";
         options = "caps:swapescape";
       };
+      # desktopManager.gnome.enable = true;
       autoRepeatDelay = 200;
       autoRepeatInterval = 65;
     };
@@ -153,9 +188,8 @@
 
 
   # Enable sound with pipewire.
-  # -- this is from v25.05
-  # services.pulseaudio.enable = false;
-  hardware.pulseaudio.enable = false;
+  # -- was hardware.pulseaudio in 24.11 and older
+  services.pulseaudio.enable = false;
   security.rtkit.enable = true;
 
   # Enable touchpad support (enabled default in most desktopManager).
@@ -166,18 +200,25 @@
     isNormalUser = true;
     description = "karel";
     extraGroups = [
-      "networkmanager" "wheel" "adbusers" "docker" "uucp" "dialout"
+      "networkmanager" "wheel"
+      "adbusers"
+      "docker"
+      "uucp" # arduino / serial port
+      "dialout" # ???
+      "video" "input" # tty framebuffer without sudo
       # "libvirtd" <-- this doesn't work?
     ];
     packages = with pkgs; [
       kdePackages.kate
-    #  thunderbird
     ];
+    # shell = pkgs.nushell;
   };
   users.groups.libvirtd.members = ["karel"];
 
   programs = {
+    direnv.enable = true;
     firefox.enable = true;
+    # chromium.enable = true;  # -- WHY TF does this not work???????????????
     adb.enable = true;
     nix-ld = {
       enable = true;
@@ -192,15 +233,23 @@
       # ];
     };
     virt-manager.enable = true;
+    niri.enable = true;
+    sway = {
+      enable = true;
+      wrapperFeatures.gtk = true;  # idk what this does
+    };
+
+    # you can't have plasma and gnome at the same time without setting this
+    # https://github.com/NixOS/nixpkgs/issues/75867
+    # ssh.askPassword = pkgs.lib.mkForce "${pkgs.kdePackages.ksshaskpass.out}/bin/ksshaskpass";
   };
 
   fonts = {
     packages = with pkgs; [
       noto-fonts noto-fonts-cjk-sans
       jetbrains-mono
+      nerd-fonts.jetbrains-mono
       iosevka
-      # nerdfonts
-      # (nerdfonts.override { fonts = ["JetBrainsMono"]; } )
     ];
   };
 
@@ -208,10 +257,9 @@
   nixpkgs = {
     config = {
       allowUnfree = true;
-      allowUnsupportedSystem = true;
+      # allowUnsupportedSystem = true;
       permittedInsecurePackages = [
         "openssl-1.1.1w"
-        # "segger-jlink-qt4-796s"
       ];
     };
   };
@@ -234,158 +282,263 @@
     };
     systemPackages = with pkgs; [
 
-      ####### compat, testing etc
-      xorg.xhost xorg.xkill xorg.xeyes libelf
-
       # -- both of these fail to build
       # ((import <nixos-old> {config = {allowUnsupportedSystem = true;};}).pkgsCross.mingw32.gcc)
       # pkgsCross.mingw32.gcc
       
-      ####### nix programs
-      nix-index nix-tree nix-output-monitor nh nil
-      
-      ###### documentation
-      man-pages
-      
-      ####### viewers / editors / tools
-      # text
-      vim helix
-      # bookdown generation
-      pandoc (rWrapper.override {packages = with rPackages; [bookdown servr]; })
-      # typesetting
+
+      ###### Viewers / Editors
+      # -- IDEs
+      vscode
+      # -- terminal text editors
+      vim pkgs-unstable.helix
+      # -- bookdown generation
+      pandoc (pkgs-unstable.rWrapper.override {packages = with pkgs-unstable.rPackages; [bookdown servr]; })
+      # -- typesetting
       tectonic
       (texlive.combine {
         inherit (pkgs.texlive) scheme-small
-        ifoddpage relsize    # ???
+        ifoddpage relsize    # something my uni's template uses
         cancel               # cross out equations
         pgfplots circuitikz  # TikZ
         biblatex             # references
         tabularray           # finally a sane table environment
-        csquotes             # " "
-        pdfcrop
-        ;            
+        csquotes             #
+        pdfcrop              # trim pdf to its bounding box on cmdline
+        subfigure            # figures within figures, duh
+
+        ### https://tug.ctan.org/info/symbols/comprehensive/symbols-a4.pdf table 309
+        mnsymbol             # bunch of dots for playing around
+        fdsymbol             # also a bunch of dots
+        bbding               # flowers
+        ;
       })
       texlab # lsp
-      # graphical
+      # -- markdown
+      retext
+      # -- image viewers/editors
       inkscape sxiv krita
-      # video
+      # -- video viewers/editors
       kdePackages.kdenlive ffmpeg mpv
-      # pdf
+      # -- pdf viewers/editors
       zathura pdftk mupdf poppler_utils
-      # terminals
-      alacritty screen tmux zellij
-      # powerline -- don't really need this, and idk something broke last time
-      # installing iso media
-      isoimagewriter
+      # -- read web pages offline
+      kiwix
+      # -- gsettings switching
+      glib
       
       ##### tools
-      # path navigation
-      eza fd fzf tree lf ueberzug mc vimv
-      # file operation
-      stow git difftastic p7zip unzip file bat cloc
-      # pipe operation
+      # -- terminal
+      alacritty screen tmux zellij
+      # -- writing iso media
+      isoimagewriter
+      # -- documentation
+      man-pages
+      # -- text tools
+      uni
+      # -- nix programs
+      nix-index nix-tree nix-output-monitor nh nil
+      # -- Xorg programs
+      xorg.xhost xorg.xkill xorg.xeyes
+      # -- ntfs disk fix something ???
+      ntfs3g
+      # -- shells
+      nushell
+      # -- path navigation
+      eza fd fzf skim tree lf mc vimv
+      # -- file operation
+      stow p7zip unzip file bat cloc
+      # -- git
+      git gitg difftastic 
+      # -- misc pipe tools
       xclip jq
-      # process operation
+      # -- process operation
       libnotify killall
-      # internet related
+      # -- internet related
       wget curl git gnirehtet wireshark tcpdump nmap
-      # monitoring
-      sysstat inotify-tools htop btop bcc
-      linuxPackages.cpupower powertop
-      intel-gpu-tools libva-utils
-      # virtualization
-      docker-compose
-      # wine
-      wineWowPackages.stable winetricks
-      # stuff that weird window manager people use
-      rofi-wayland
+      # -- monitoring/profiling/performance stuff
+      htop btop powertop
+      intel-gpu-tools                   # intel_gpu_top
+      sysstat  # https://netflixtechblog.com/linux-performance-analysis-in-60-000-milliseconds-accc10403c55
+      inotify-tools                     # inotifywait
+      bcc python312Packages.kconfiglib  # execsnoop
+      linuxPackages.cpupower            # set frequency / power bias
+      libva-utils                       # video acceleration
+      smartmontools                     # smartctl
+      linuxPackages.perf hotspot        # profiling
+      # -- virtualization
+      docker-compose distrobox
+      # -- wine
+      wineWowPackages.stableFull winetricks
+      # -- scheduled tasks
+      cronie kdePackages.kcron
 
       ##### internet and connectivity
-      brave kdePackages.kdeconnect-kde discord
+      chromium brave kdePackages.kdeconnect-kde discord aria2
       
       ##### notes, organization, memory
-      pkgs-old.planify # Todoist integration
       taskwarrior3 tasksh
-      anki-bin ki
+      anki-bin ki # mnemosyne
+
+      # (what is this for?)
+      # kdePackages.qtwayland
+     
 
       ##### programming languages
-      ### c, c++
-      gcc gnumake automake cmake meson ninja clang clang-tools bear musl.dev
-      # python312Packages.compiledb # -- this is gone in nixos-unstable
-      
-      ### c, c++ libraries:
-      # declared in shell.nix files. You can try <package>.dev so it builds
-      # without the nix-shell env but sometimes that doesn't exist
-      # (e.g. sdl3-ttf)
+      # -- freepascal gui programs (I use distrobox + fedora instead)
+      # lazarus-qt6 fpc qt6Packages.libqtpas
+      # -- c, c++ compilers / linkers
+      gcc clang tinycc clang-tools mold-wrapped
+      # -- c, c++ build tools
+      gnumake automake cmake meson ninja bear musl.dev
+      # -- c, c++ debug tools
+      valgrind gdb
+      # -- c, c++ libraries have to be declared in shell.nix files.
+      # -- Some packages have <package>.dev version which works without nix-shell
+      # -- env but a lot of packages don't (like glfw)
+      sdl3.dev
       
       ### python
       (python3.withPackages(pkgs: with pkgs; [
-        requests migen python-gitlab compiledb
+        termplotlib python-magic  # some script for mime type lists
+        compiledb # bear alternative
+        requests
+        migen
+        # -- etterna-graph probably
+        # pyqt5 lxml numba pyqtgraph
+        # -- nuttx
+        # -- claude's white noise gen
+        sounddevice
+        # -- RNK scraping
+        playwright
+        # -- old arduino esp32 that calls esptool
+        pyserial
+        # -- graph theory
+        networkx matplotlib
+        # -- some dubious visualization framework
+        dash pandas msgpack
+        # -- LSP for Helix
+        python-lsp-server
       ]))
-      mypy ty
+      mypy ty 
       python-launcher # py alias
 
-      ##### funcprog: haskell, lean, ocaml
+      # -- rust
+      cargo cargo-binstall rustc rust-analyzer sccache
+      dioxus-cli rustfmt
+      # -- java
+      jre_minimal jdk17 jdt-language-server
+
+
+      ##### functional languages
       # -- haskell (stack) on Nix is basically completely broken
       # -- (there are like 5 different incompatible ways to install it)
       # (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
       #   cabal-install sdl2 haskell-language-server
       #   clash-ghc
-      # ])) 
-      elan # lean4 is too outdated
+      # ]))
+      # ghc
+      (haskellPackages.ghcWithPackages (pkgs: with pkgs; [pandoc-types]))
       # -- ocaml
-      opam ocaml dune_3 ocamlPackages.utop ocamlPackages.ocaml-lsp
+      # opam ocaml dune_3 ocamlPackages.utop ocamlPackages.ocaml-lsp
+      ocamlPackages.utop
 
-      # idris2
-      # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
+      # none of {idris,rocq,ocaml} bother to have functional
+      # console prompt by default (readline), you need to run
+      # rlwrap <program>
+      rlwrap
       
-      ### rust
-      cargo rustc rust-analyzer sccache
+      ##### theorem provers
+      # -- coq 8.xx is the last version that has coqide apparently
+      # -- coq 9 changes a lot of things (some things are named rocq)
+      # -- coqPackages.coqide doesn't exist anymore for some reason
+      # -- stdlib looks completely broken (at least when trying in vscode).
+      # coq
+      # coqPackages.stdlib
+      # coqPackages.coq-lsp <---- this is gone
+      # -- this needs some other involved nix-shell setup, because
+      # -- shit can't just work on its own
+      # coqPackages.vscoq-language-server
 
-      ### java
-      jre_minimal jdk8
+      # coqPackages.coqide
+      # -- idris (`rlwrap idris2` fixes the interactive prompt)
+      # idris2 rlwrap
+      # idris2Packages.idris2Lsp # this doesn't work (in Helix) whatsoever
+      # -- lean4, the lean4 package becomes outdated and breaks about every month
+      # elan <- broken, wants to call outdated /nix/.../bin/cc 
 
-      ### others
-      zig
+      # -- Mathlib seems to want the newestestest -rc version, otherwise
+      # -- it will just not compile at all? Also the import paths are broken?
+      # pkgs-unstable.lean4
+      elan
+      # -- not usable in Helix (I tried), but JetBrains IDEA + lean4ij
+      # -- looks pretty solid. Vim emulation has better perf than in vscode
+      jetbrains.idea-community-bin
+
+      # -- Qt development
+      # qtcreator
+      # -- qtbase.dev alone doesn't have qmake
+      # kdePackages.qtbase
+      # kdePackages.qtbase.dev
+      # kdePackages.qtbase.debug
+      # kdePackages.qtdeclarative
+      # kdePackages.qtdeclarative.dev
+      # kdePackages.qtquick3d.dev
+      # gammaray lldb
 
       ##### web development
-      # -- standard things
-      pnpm bun nodejs-slim nodePackages.browser-sync
-      rescript-language-server
-      # vite <- this is something completely else. nodePackages.vite doesn't exist, install it yourself
-      # -- weird things
-      purescript spago
+      # `nodejs-slim` doesn't have npm
+      # for now, let's make sure this works before exploring pnpm and bun
+      nodejs
+
+      # -- there is nodePackages.browser-sync but I have never figured it out.
+      # -- I would just use vite, which is not in nixpkgs, you have to use npm/bun/whatever
+
+      ##### other weird languages
+      zig rescript-language-server
 
 
       ##### hardware dev
-      # logic gates
+      # -- logic gates
       digital
-      # HDL
+      # -- HDL
       verilator verilog gtkwave
       # ghdl ghdl-gcc vhdl-ls nvc # <-- fails on unstable
-      # programming MCUs
-      arduino arduino-ide arduino-cli platformio avrdude
-      # electronics design
+      # -- programming MCUs
+      arduino arduino-ide arduino-cli platformio avrdude arduino-language-server
+      # -- electronics design
       kicad-small
+      # -- arduino's toolchain
+      gcc-arm-embedded
       
       # -- so, even if you put them to buildDeps and here, it STILL
       # -- won't work unless you use it in a nix-shell. :(
       pkgsCross.avr.buildPackages.gcc 
       pkgsCross.avr.avrlibc
 
-      # NOTE: esp-idf is installed differently from some flake
+      # -- WARNING: gigantic pile of vomit
+      # quartus-prime-lite
+
+      # I use ESP-IDF from some flake command, see the wiki page idk
       
       ##### LLM frontends
       # aider-chat -- outdated
       chatblade helix-gpt
-      cherry-studio
+      # cherry-studio
+      # lmstudio
       
       ### games
-      wpm
-      #taisei
+      # wpm    <- fake productivity :(
+      # taisei <- the fireworks now make me sick
+      #           also don't feel like memorizing half the patterns
+      stellarium
 
       ### japanese input
       # fcitx5 fcitx5-mozc fcitx5-gtk kdePackages.fcitx5-configtool
+
+      ### niri / weird stuff window manager people typically use
+      rofi-wayland
+      # fuzzel wlsunset gammastep waybar
     ];
 
     shellAliases = {
@@ -395,9 +548,6 @@
 
   hardware.bluetooth = {
     enable = true;
-
-    # -- NOTE: this doesn't work on 2411, but works on unstable (2505)
-    # -- something like that
     powerOnBoot = true;
   };
 
@@ -440,10 +590,4 @@
 
 }
 
-# home-manager.users.karel = {pkgs, config, lib, ...} : {
-#   nixpkgs.config.allowUnfree = true;
-
-#   programs.plasma = {
-#     enable = true;
-#   };
-# };
+# I use stow instead of home-manager.

@@ -1,4 +1,13 @@
-{ config, lib, pkgs, pkgs-old, options, specialArgs, modulesPath, _class }:
+{ config
+, lib
+, pkgs
+# , pkgs-old
+, ...
+# , options
+# , specialArgs
+# , modulesPath
+# , _class
+}:
 {
   nix.settings = {
     extra-sandbox-paths = [ config.programs.ccache.cacheDir ];
