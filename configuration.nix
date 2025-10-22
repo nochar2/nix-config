@@ -24,11 +24,23 @@
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
       ./ccache-bullshit.nix
-      ./cachix.nix
+      # ./cachix.nix
     ];
 
   nix.settings = {
     experimental-features = ["nix-command" "flakes" "pipe-operators"];
+
+    # Cachix stuff (needed for prebuilt nvidia drivers)
+    # - cachix use nix-community is for non-nixos users
+    # - I need this for trusted-public-keys, for some reason, I have no idea,
+    #   why is nixos so bad
+    # trusted-users = [ "root" "karel" ];
+    # substituters = [
+      # "https://nix-community.cachix.org"
+    # ];
+    # trusted-public-keys = [
+      # "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+    # ];
   };
 
   # Bootloader.
@@ -109,29 +121,48 @@
   };
 
   services = {
+    # for experiments
+    postgresql = {
+      enable = true;
+      ensureDatabases = ["testdb"];
+
+      # nope, I can't still use psql as myself :(
+      authentication = pkgs.lib.mkOverride 10 ''
+        #type database DBuser auth-method
+        local all all trust
+      '';
+      identMap = ''
+        # arbitraryMapName systemUser DBUser
+        superuser_map karel postgres
+      '';
+    };
+
     flatpak.enable = true;
 
     # not sure if this does anything tbf
-    nixseparatedebuginfod.enable = true;
+    # nixseparatedebuginfod.enable = true;
     
-    tailscale = {
-      enable = true;
-    };
+
     ananicy = {
       enable = true;
       package = pkgs.ananicy-cpp;
     };
     displayManager.sddm.enable = true;
+
     # Enable the KDE Plasma Desktop Environment.
     desktopManager.plasma6.enable = true;
     fwupd.enable = true;
-    syncthing = {
-      enable = true;
-      user = "karel";
-      group = "users";
-      dataDir = "/home/karel/sync";
-      configDir = "/home/karel/.config/syncthing";
-    };
+
+    # -- XXX: I'm not even using syncthing / tailscale anymore
+    # tailscale.enable = true;
+    # syncthing = {
+    #   enable = true;
+    #   user = "karel";
+    #   group = "users";
+    #   dataDir = "/home/karel/sync";
+    #   configDir = "/home/karel/.config/syncthing";
+    # };
+    # 
     cron = {
       # XXX: this is unusable
       enable = true;
@@ -161,6 +192,7 @@
       autoRepeatDelay = 200;
       autoRepeatInterval = 65;
     };
+
     pipewire = {
       enable = true;
       alsa.enable = true;
@@ -238,6 +270,7 @@
       enable = true;
       wrapperFeatures.gtk = true;  # idk what this does
     };
+    # steam.enable = true;
 
     # you can't have plasma and gnome at the same time without setting this
     # https://github.com/NixOS/nixpkgs/issues/75867
@@ -338,6 +371,7 @@
       uni
       # -- nix programs
       nix-index nix-tree nix-output-monitor nh nil
+      # cachix
       # -- Xorg programs
       xorg.xhost xorg.xkill xorg.xeyes
       # -- ntfs disk fix something ???
@@ -349,13 +383,13 @@
       # -- file operation
       stow p7zip unzip file bat cloc
       # -- git
-      git gitg difftastic 
+      git gitg difftastic gh
       # -- misc pipe tools
       xclip jq
       # -- process operation
       libnotify killall
       # -- internet related
-      wget curl git gnirehtet wireshark tcpdump nmap
+      wget curl git gnirehtet wireshark tcpdump nmap sshfs
       # -- monitoring/profiling/performance stuff
       htop btop powertop
       intel-gpu-tools                   # intel_gpu_top
@@ -383,14 +417,20 @@
       # (what is this for?)
       # kdePackages.qtwayland
      
+      # xdg-mime requires qtpaths
+      kdePackages.qtbase
 
       ##### programming languages
       # -- freepascal gui programs (I use distrobox + fedora instead)
       # lazarus-qt6 fpc qt6Packages.libqtpas
+      # sqlite
+      sqlite
       # -- c, c++ compilers / linkers
       gcc clang tinycc clang-tools mold-wrapped
       # -- c, c++ build tools
-      gnumake automake cmake meson ninja bear musl.dev
+      gnumake automake cmake meson ninja bear
+      musl.dev # note: musl-gcc is broken for me, musl-clang with clang works
+
       # -- c, c++ debug tools
       valgrind gdb
       # -- c, c++ libraries have to be declared in shell.nix files.
@@ -419,6 +459,8 @@
         dash pandas msgpack
         # -- LSP for Helix
         python-lsp-server
+        # -- generate CUDA core from some specification (cheating)
+        tinygrad
       ]))
       mypy ty 
       python-launcher # py alias
@@ -427,7 +469,7 @@
       cargo cargo-binstall rustc rust-analyzer sccache
       dioxus-cli rustfmt
       # -- java
-      jre_minimal jdk17 jdt-language-server
+      jre_minimal jdk jdt-language-server
 
 
       ##### functional languages
@@ -438,9 +480,16 @@
       #   clash-ghc
       # ]))
       # ghc
-      (haskellPackages.ghcWithPackages (pkgs: with pkgs; [pandoc-types]))
+      (haskellPackages.ghcWithPackages (pkgs: with pkgs; [
+        pandoc
+        pandoc-types
+        relude
+        haskell-language-server
+        cabal-install
+        persistent-sqlite
+      ]))
       # -- ocaml
-      # opam ocaml dune_3 ocamlPackages.utop ocamlPackages.ocaml-lsp
+      opam ocaml dune_3 ocamlPackages.utop ocamlPackages.ocaml-lsp
       ocamlPackages.utop
 
       # none of {idris,rocq,ocaml} bother to have functional
@@ -531,6 +580,9 @@
       # wpm    <- fake productivity :(
       # taisei <- the fireworks now make me sick
       #           also don't feel like memorizing half the patterns
+      # 
+      # steam <- this provides the `steam` binary, but I can't run it,
+      #          I'm getting some vulkan errors
       stellarium
 
       ### japanese input

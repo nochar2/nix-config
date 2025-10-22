@@ -1,4 +1,4 @@
-
+# (I don't use this anymore)
 # WARN: this file will get overwritten by $ cachix use <name>
 { pkgs, lib, ... }:
 

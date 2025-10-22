@@ -1,0 +1,2 @@
+all:
+	nh os switch .

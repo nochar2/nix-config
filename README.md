@@ -21,12 +21,14 @@ My current experience:
   - it doesn't now, but sometimes it hard freezes on login idk why
 - **home-manager** is ok but kind of redundant, better to use **stow** and manage / symlink the dotfiles yourself
 - much less forgiving to configuration / envvar abuse as Arch, e.g. your Plasma might not boot anymore if you have a semi-broken config with dubious PATH changes
+  - this is good actually
 - there is no **/bin**
   - **#!/bin/bash** in scripts doesn't work, use **#!/usr/bin/env bash**`
   - some programs point to hardcoded paths in /bin (mplab ide) and just won't work
   - a lot of things like **ccache** or even compiling with c libs require
     weird configs / nix shells / overlays you didn't have to care about until now
-- Bluetooth powerOnBoot doesn't do anything
+- ~~Bluetooth powerOnBoot doesn't do anything~~
+  - seems fixed now
 
 
 ## How to use this?
@@ -35,4 +37,14 @@ Just symlink the files from /etc/nixos into here.
 ```
 ln -s $PWD/configuration.nix /etc/nixos/configuration.nix
 ln -s $PWD/hardware_configuration.nix /etc/nixos/hardware_configuration.nix
+```
+
+Alternatively, since this is based on Flakes, do:
+```
+sudo nixos-rebuild switch --flake .
+```
+
+If you use `nh`, this becomes:
+```
+nh os switch .
 ```
